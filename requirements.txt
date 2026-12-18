@@ -1,0 +1,15 @@
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.32
+pydantic>=2.9
+pydantic-settings>=2.6
+email-validator>=2.2
+httpx>=0.27
+asyncpg>=0.30
+PyJWT[crypto]>=2.9
+dnspython>=2.7
+disposable-email-domains>=0.0.100
+slowapi>=0.1.9
+python-multipart>=0.0.12
+Pillow>=11.0
+boto3>=1.35
+mediapipe>=1.4
