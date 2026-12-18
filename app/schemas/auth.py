@@ -91,3 +91,18 @@ class ProfileUpdateRequest(BaseModel):
     @classmethod
     def upper_country(cls, value: str | None) -> str | None:
         return value.upper() if value else value
+
+
+class GoogleCompleteRequest(BaseModel):
+    accept_all: bool = False
+    language: str = "en"
+
+    @field_validator("language")
+    @classmethod
+    def known_language(cls, value: str) -> str:
+        return value if value in SUPPORTED_LANGUAGES else "en"
+
+
+class GoogleCompleteResponse(BaseModel):
+    needs_consent: bool
+    account_status: str | None = None

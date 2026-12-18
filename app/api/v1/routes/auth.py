@@ -4,9 +4,10 @@ import html
 import ipaddress
 import logging
 from typing import Annotated
+from urllib.parse import urlencode, urlsplit
 
 import asyncpg
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import HTMLResponse
 
 from app.core.config import Settings, get_settings
@@ -16,6 +17,8 @@ from app.core.security import TokenUser, get_token_user
 from app.db import get_connection
 from app.schemas.auth import (
     EmailRequest,
+    GoogleCompleteRequest,
+    GoogleCompleteResponse,
     LoginRequest,
     MessageResponse,
     RefreshRequest,
@@ -309,3 +312,71 @@ async def reset_password(
     await auth.logout(token, scope="global")
     await lockout.reset(conn, email)
     return MessageResponse(message="Your password was changed. Log in with the new password.")
+
+
+# ---- Google sign-in ------------------------------------------------------------
+# The app opens the returned URL in a browser. Supabase signs the person in with
+# Google and sends them back to the app with a session, which the app then passes
+# to /auth/google/complete.
+
+APP_REDIRECT_SCHEMES = ("rideshare", "exp")
+
+
+@router.get("/google/url")
+@limiter.limit("20/minute")
+async def google_url(
+    request: Request, settings: Config, redirect_to: Annotated[str, Query(max_length=300)]
+) -> dict[str, str]:
+    if urlsplit(redirect_to).scheme not in APP_REDIRECT_SCHEMES:
+        raise AppError(422, "VALIDATION_ERROR", "Invalid return address")
+    query = urlencode({"provider": "google", "redirect_to": redirect_to})
+    return {"url": f"{settings.supabase_url}/auth/v1/authorize?{query}"}
+
+
+@router.post("/google/complete", response_model=GoogleCompleteResponse)
+@limiter.limit("20/minute")
+async def google_complete(
+    request: Request,
+    body: GoogleCompleteRequest,
+    conn: Conn,
+    settings: Config,
+    token_user: Annotated[TokenUser, Depends(get_token_user)],
+) -> GoogleCompleteResponse:
+    """First Google sign-in: record the member's agreement, like registration does."""
+    profile = await conn.fetchrow(
+        "select status, signup_validated_at from public.profiles where id = $1", token_user.id
+    )
+    if profile is None:
+        raise AppError(403, "ACCOUNT_INVALID", "This account cannot be used")
+    if profile["status"] == "deleted":
+        raise AppError(403, "ACCOUNT_DISABLED", "This account is disabled")
+    if profile["signup_validated_at"] is not None:
+        return GoogleCompleteResponse(needs_consent=False, account_status=profile["status"])
+    if not body.accept_all:
+        return GoogleCompleteResponse(needs_consent=True)
+
+    client_ip = _client_ip(request)
+    async with conn.transaction():
+        status_now = await conn.fetchval(
+            """
+            update public.profiles
+               set signup_validated_at = now(), language = $2
+             where id = $1
+            returning status
+            """,
+            token_user.id,
+            body.language,
+        )
+        await conn.executemany(
+            """
+            insert into public.consents (user_id, kind, version, ip_address)
+            values ($1, $2, $3, $4)
+            on conflict do nothing
+            """,
+            [
+                (token_user.id, "terms", settings.terms_version, client_ip),
+                (token_user.id, "privacy", settings.privacy_version, client_ip),
+                (token_user.id, "biometric_retention", settings.biometric_version, client_ip),
+            ],
+        )
+    return GoogleCompleteResponse(needs_consent=False, account_status=status_now)
