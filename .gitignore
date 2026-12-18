@@ -1,0 +1,21 @@
+# secrets and local settings
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node / Expo
+node_modules/
+.expo/
+
+# editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
