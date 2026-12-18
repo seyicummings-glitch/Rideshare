@@ -1,10 +1,9 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, Text, View } from 'react-native';
 
-import { Button, Checkbox, colors, Field, Screen, showError } from '@/components/ui';
+import { GlassCard, GoldButton, LinkText, Logo, night, NightCheck, NightField, NightPage, SafetyNote } from '@/components/night';
+import { showError } from '@/components/ui';
 import { api, ApiError, rememberedEmail } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
@@ -12,7 +11,6 @@ export default function LoginScreen() {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [hide, setHide] = useState(true);
   const [remember, setRemember] = useState(false);
 
   useEffect(() => {
@@ -53,33 +51,44 @@ export default function LoginScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Screen>
-        <View style={{ alignItems: 'center', marginTop: 32, marginBottom: 36 }}>
-          <View style={{ backgroundColor: colors.brandLight, borderRadius: 40, padding: 18 }}>
-            <Ionicons name="car-sport" size={48} color={colors.brand} />
-          </View>
-          <Text style={{ fontSize: 32, fontWeight: '800', color: colors.text, marginTop: 12 }}>RideShare</Text>
-          <Text style={{ fontSize: 16, color: colors.muted, marginTop: 4 }}>Share the ride, split the cost</Text>
+    <NightPage back>
+      <Logo size={0.85} />
+      <Text style={{ color: night.text, fontSize: 28, fontWeight: '700', textAlign: 'center', marginTop: 26 }}>Login to Your Account</Text>
+      <Text style={{ color: night.muted, fontSize: 16, textAlign: 'center', marginTop: 6, marginBottom: 22 }}>Get back on the road</Text>
+
+      <GlassCard>
+        <NightField
+          icon="mail-outline"
+          placeholder="Email Address"
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          textContentType="emailAddress"
+        />
+        <NightField
+          icon="lock-closed-outline"
+          placeholder="Password"
+          secret
+          value={password}
+          onChangeText={setPassword}
+          autoComplete="password"
+          textContentType="password"
+          onSubmitEditing={() => submit().catch(showError)}
+        />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+          <NightCheck checked={remember} onChange={setRemember}>
+            <Text style={{ color: night.text, fontSize: 15 }}>Remember me</Text>
+          </NightCheck>
+          <LinkText onPress={() => router.push({ pathname: '/reset', params: { email: email.trim() } })}>Forgot Password?</LinkText>
         </View>
-        <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress" />
-        <View>
-          <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry={hide} autoComplete="password" textContentType="password" onSubmitEditing={() => submit().catch(showError)} />
-          <Pressable onPress={() => setHide(!hide)} style={{ position: 'absolute', right: 14, top: 38 }} hitSlop={10}>
-            <Ionicons name={hide ? 'eye-outline' : 'eye-off-outline'} size={22} color={colors.muted} />
-          </Pressable>
-        </View>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-          <View style={{ flex: 1 }}>
-            <Checkbox checked={remember} onChange={setRemember} label="Remember me" />
-          </View>
-          <Pressable onPress={() => router.push({ pathname: '/reset', params: { email: email.trim() } })} hitSlop={8}>
-            <Text style={{ color: colors.brand, fontWeight: '600', fontSize: 15 }}>Forgot password?</Text>
-          </Pressable>
-        </View>
-        <Button title="Log in" onPress={submit} />
-        <Button title="Create an account" variant="outline" onPress={() => router.push('/register')} />
-      </Screen>
-    </SafeAreaView>
+        <GoldButton title="Log In" onPress={submit} />
+        <Text style={{ color: '#E4E7EF', textAlign: 'center', fontSize: 16, marginTop: 18 }}>
+          Don't have an account? <LinkText onPress={() => router.replace('/register')}>Register</LinkText>
+        </Text>
+      </GlassCard>
+      <SafetyNote />
+    </NightPage>
   );
 }

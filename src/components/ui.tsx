@@ -14,18 +14,23 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { LinearGradient } from 'expo-linear-gradient';
+
 import { ApiError } from '@/lib/api';
 
+// Night theme: dark blue backgrounds with gold highlights.
 export const colors = {
-  brand: '#0B6E4F',
-  brandLight: '#D8F0E6',
-  text: '#1A1A1A',
-  muted: '#6B7280',
-  border: '#D1D5DB',
-  bg: '#F6F7F6',
-  card: '#FFFFFF',
-  danger: '#B42318',
-  dangerLight: '#FDE8E7',
+  brand: '#E8B04E',
+  brandLight: 'rgba(232,176,78,0.16)',
+  onBrand: '#1E1404',
+  text: '#F3F4F8',
+  muted: '#9AA3B5',
+  border: 'rgba(255,255,255,0.12)',
+  bg: '#0A0E1A',
+  card: '#141A2B',
+  input: '#10162A',
+  danger: '#FF7A70',
+  dangerLight: 'rgba(255,122,112,0.15)',
 };
 
 export function errorText(e: unknown) {
@@ -74,26 +79,31 @@ export function Button({
       setBusy(false);
     }
   };
-  const fg = variant === 'primary' ? '#fff' : variant === 'danger' ? colors.danger : colors.brand;
+  const fg = variant === 'primary' ? colors.onBrand : variant === 'danger' ? colors.danger : colors.brand;
+  const content = busy ? (
+    <ActivityIndicator color={fg} />
+  ) : (
+    <View style={s.row}>
+      {icon && <Ionicons name={icon} size={20} color={fg} style={{ marginRight: 8 }} />}
+      <Text style={[s.buttonText, { color: fg }]}>{title}</Text>
+    </View>
+  );
   return (
     <Pressable
       onPress={run}
       style={({ pressed }) => [
-        s.button,
-        variant === 'primary' && { backgroundColor: colors.brand },
-        variant !== 'primary' && { borderWidth: 1.5, borderColor: fg },
+        { marginVertical: 6, borderRadius: 14, overflow: 'hidden' },
         inactive && { opacity: 0.45 },
         pressed && { opacity: 0.8 },
         style,
       ]}
     >
-      {busy ? (
-        <ActivityIndicator color={fg} />
+      {variant === 'primary' ? (
+        <LinearGradient colors={['#F6CF7A', '#E8B04E', '#C98E2E']} style={s.button}>
+          {content}
+        </LinearGradient>
       ) : (
-        <View style={s.row}>
-          {icon && <Ionicons name={icon} size={20} color={fg} style={{ marginRight: 8 }} />}
-          <Text style={[s.buttonText, { color: fg }]}>{title}</Text>
-        </View>
+        <View style={[s.button, { borderWidth: 1.5, borderColor: fg, borderRadius: 14 }]}>{content}</View>
       )}
     </Pressable>
   );
@@ -145,7 +155,7 @@ export function Stepper({ label, value, min, max, onChange }: {
         <Pressable disabled={value <= min} onPress={() => onChange(value - 1)} style={[s.stepBtn, value <= min && { opacity: 0.3 }]}>
           <Ionicons name="remove" size={20} color={colors.brand} />
         </Pressable>
-        <Text style={{ fontSize: 18, fontWeight: '600', width: 36, textAlign: 'center' }}>{value}</Text>
+        <Text style={{ fontSize: 18, fontWeight: '600', width: 36, textAlign: 'center', color: colors.text }}>{value}</Text>
         <Pressable disabled={value >= max} onPress={() => onChange(value + 1)} style={[s.stepBtn, value >= max && { opacity: 0.3 }]}>
           <Ionicons name="add" size={20} color={colors.brand} />
         </Pressable>
@@ -187,10 +197,11 @@ export function Card({ children, onPress, style }: { children: ReactNode; onPres
 }
 
 export function Chip({ text, tone = 'neutral' }: { text: string; tone?: 'good' | 'bad' | 'neutral' }) {
-  const bg = tone === 'good' ? colors.brandLight : tone === 'bad' ? colors.dangerLight : '#ECEEF0';
+  const bg = tone === 'good' ? colors.brandLight : tone === 'bad' ? colors.dangerLight : 'rgba(255,255,255,0.08)';
+  const fg = tone === 'good' ? colors.brand : tone === 'bad' ? colors.danger : colors.text;
   return (
     <View style={[s.chip, { backgroundColor: bg }]}>
-      <Text style={{ fontSize: 13, color: colors.text }}>{text}</Text>
+      <Text style={{ fontSize: 13, color: fg, fontWeight: '600' }}>{text}</Text>
     </View>
   );
 }
@@ -207,7 +218,9 @@ export function Screen({ children, scroll = true, style }: { children: ReactNode
 export function Empty({ icon, text }: { icon: keyof typeof Ionicons.glyphMap; text: string }) {
   return (
     <View style={{ alignItems: 'center', padding: 40 }}>
-      <Ionicons name={icon} size={56} color={colors.border} />
+      <View style={{ backgroundColor: colors.brandLight, borderRadius: 40, padding: 18 }}>
+        <Ionicons name={icon} size={44} color={colors.brand} />
+      </View>
       <Text style={{ textAlign: 'center', marginTop: 12, color: colors.muted, fontSize: 16 }}>{text}</Text>
     </View>
   );
@@ -215,7 +228,7 @@ export function Empty({ icon, text }: { icon: keyof typeof Ionicons.glyphMap; te
 
 export function Loading() {
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 }}>
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40, backgroundColor: colors.bg }}>
       <ActivityIndicator size="large" color={colors.brand} />
     </View>
   );
@@ -262,12 +275,12 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []) {
 
 export const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
-  button: { height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, marginVertical: 6 },
-  buttonText: { fontSize: 17, fontWeight: '600' },
+  button: { height: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  buttonText: { fontSize: 17, fontWeight: '700' },
   label: { fontSize: 14, color: colors.muted, marginBottom: 6 },
   hint: { fontSize: 13, color: colors.muted, marginTop: 4 },
   input: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.input,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 12,
@@ -277,7 +290,7 @@ export const s = StyleSheet.create({
     color: colors.text,
   },
   stepBtn: { width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
-  card: { backgroundColor: colors.card, borderRadius: 16, padding: 16, marginBottom: 12, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  card: { backgroundColor: colors.card, borderRadius: 18, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: colors.border, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   chip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20, alignSelf: 'flex-start' },
   title: { fontSize: 26, fontWeight: '700', color: colors.text, marginBottom: 16 },
   h2: { fontSize: 18, fontWeight: '600', color: colors.text, marginTop: 16, marginBottom: 8 },

@@ -21,8 +21,12 @@ export default function ProfileScreen() {
   return (
     <Screen>
       <View style={{ alignItems: 'center', marginBottom: 20 }}>
-        <Ionicons name="person-circle" size={88} color={colors.border} />
-        <Text style={{ fontSize: 24, fontWeight: '700', marginTop: 8 }}>{profile.full_name}</Text>
+        <View style={{ width: 96, height: 96, borderRadius: 48, borderWidth: 2.5, borderColor: colors.brand, backgroundColor: colors.brandLight, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontSize: 36, fontWeight: '800', color: colors.brand }}>
+            {profile.full_name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()}
+          </Text>
+        </View>
+        <Text style={{ fontSize: 24, fontWeight: '700', marginTop: 8, color: colors.text }}>{profile.full_name}</Text>
         <Text style={s.muted}>{profile.email}</Text>
         <View style={{ marginTop: 10 }}>
           <Chip
@@ -46,7 +50,7 @@ function Row({ icon, title, sub }: { icon: keyof typeof Ionicons.glyphMap; title
     <View style={[s.row, { paddingVertical: 8 }]}>
       <Ionicons name={icon} size={22} color={colors.brand} style={{ marginRight: 12 }} />
       <View>
-        <Text style={{ fontSize: 16 }}>{title}</Text>
+        <Text style={{ fontSize: 16, color: colors.text }}>{title}</Text>
         <Text style={s.muted}>{sub}</Text>
       </View>
     </View>

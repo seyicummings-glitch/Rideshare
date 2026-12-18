@@ -12,9 +12,13 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: colors.brand,
+        tabBarInactiveTintColor: colors.muted,
+        tabBarStyle: { backgroundColor: '#0D1222', borderTopColor: colors.border },
+        tabBarLabelStyle: { fontWeight: '600' },
+        sceneStyle: { backgroundColor: colors.bg },
         headerShadowVisible: false,
         headerStyle: { backgroundColor: colors.bg },
-        headerTitleStyle: { color: colors.text, fontSize: 20 },
+        headerTitleStyle: { color: colors.text, fontSize: 22, fontWeight: '700' },
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Find a ride', tabBarIcon: icon('search') }} />

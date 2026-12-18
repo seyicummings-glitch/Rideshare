@@ -45,10 +45,10 @@ export function PlaceField({ label, value, onChange, icon = 'location' }: {
                   setOpen(false);
                   setQuery('');
                 }}
-                style={[s.row, { paddingVertical: 14, borderBottomWidth: 1, borderColor: '#E5E7EB' }]}
+                style={[s.row, { paddingVertical: 14, borderBottomWidth: 1, borderColor: colors.border }]}
               >
                 <Ionicons name="location-outline" size={20} color={colors.brand} style={{ marginRight: 12 }} />
-                <Text style={{ fontSize: 16 }}>{item.name}</Text>
+                <Text style={{ fontSize: 16, color: colors.text }}>{item.name}</Text>
               </Pressable>
             )}
           />
@@ -80,16 +80,16 @@ export function DayPicker({ value, onChange, days = 60 }: { value: Date; onChang
                 paddingHorizontal: 14,
                 borderRadius: 12,
                 marginRight: 8,
-                backgroundColor: on ? colors.brand : '#fff',
+                backgroundColor: on ? colors.brand : colors.card,
                 borderWidth: 1,
                 borderColor: on ? colors.brand : colors.border,
                 alignItems: 'center',
               }}
             >
-              <Text style={{ color: on ? '#fff' : colors.text, fontWeight: '600' }}>
+              <Text style={{ color: on ? colors.onBrand : colors.text, fontWeight: '600' }}>
                 {i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : dayText(d).split(' ')[0]}
               </Text>
-              <Text style={{ color: on ? '#fff' : colors.muted, fontSize: 13 }}>{dayText(d).split(' ').slice(1).join(' ')}</Text>
+              <Text style={{ color: on ? colors.onBrand : colors.muted, fontSize: 13 }}>{dayText(d).split(' ').slice(1).join(' ')}</Text>
             </Pressable>
           );
         })}
@@ -112,12 +112,12 @@ export function TimePicker({ value, onChange }: { value: Date; onChange: (d: Dat
             paddingHorizontal: 12,
             borderRadius: 10,
             marginRight: 6,
-            backgroundColor: n === current ? colors.brand : '#fff',
+            backgroundColor: n === current ? colors.brand : colors.card,
             borderWidth: 1,
             borderColor: n === current ? colors.brand : colors.border,
           }}
         >
-          <Text style={{ color: n === current ? '#fff' : colors.text, fontWeight: '600' }}>{fmt(n)}</Text>
+          <Text style={{ color: n === current ? colors.onBrand : colors.text, fontWeight: '600' }}>{fmt(n)}</Text>
         </Pressable>
       ))}
     </ScrollView>

@@ -63,7 +63,7 @@ export default function OfferRideScreen() {
             onPress={() => setVehicleId(v.id)}
             style={[s.input, { marginBottom: 8, borderColor: v.id === vehicle?.id ? colors.brand : colors.border, borderWidth: v.id === vehicle?.id ? 2 : 1 }]}
           >
-            <Text style={{ fontSize: 16 }}>
+            <Text style={{ fontSize: 16, color: colors.text }}>
               {v.color} {v.make} {v.model} ({v.plate})
             </Text>
           </Pressable>

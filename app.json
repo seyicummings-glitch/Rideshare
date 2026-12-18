@@ -35,7 +35,8 @@
         {
           "photosPermission": "RideShare lets you choose a photo of your driving licence."
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "scheme": "rideshare",
     "experiments": {

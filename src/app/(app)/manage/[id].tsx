@@ -105,7 +105,7 @@ function Passenger({ booking, actions }: { booking: Booking; actions?: React.Rea
       <View style={s.row}>
         <Ionicons name="person-circle" size={40} color={colors.border} style={{ marginRight: 10 }} />
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 16, fontWeight: '600' }}>{p?.full_name ?? 'Passenger'}</Text>
+          <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{p?.full_name ?? 'Passenger'}</Text>
           <Text style={s.muted}>{details.join(' · ')}</Text>
           {booking.message && <Text style={[s.body, { marginTop: 4, fontStyle: 'italic' }]}>"{booking.message}"</Text>}
         </View>

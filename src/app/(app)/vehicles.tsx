@@ -34,7 +34,7 @@ export default function VehiclesScreen() {
           <View style={s.row}>
             <Ionicons name="car-sport" size={28} color={colors.brand} style={{ marginRight: 12 }} />
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 16, fontWeight: '600' }}>
+              <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>
                 {v.make} {v.model} · {v.year}
               </Text>
               <Text style={s.muted}>

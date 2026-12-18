@@ -8,6 +8,8 @@ function RootStack() {
   const { stage } = useAuth();
   if (stage === 'loading') return <Loading />;
   return (
+    <>
+    <StatusBar style="light" />
     <Stack screenOptions={{ headerShown: false }}>
       {/* Only one group is open at a time; the app moves to it by itself. */}
       <Stack.Protected guard={stage === 'active'}>
@@ -20,13 +22,13 @@ function RootStack() {
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
     </Stack>
+    </>
   );
 }
 
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <StatusBar style="dark" />
       <RootStack />
     </AuthProvider>
   );

@@ -1,10 +1,12 @@
 # RideShare – Mobile app
 
-The RideShare phone app for iOS and Android, built with **Expo** (React Native, Expo Router, TypeScript). It talks to the RideShare backend API.
+The RideShare phone app for iOS and Android, built with **Expo** (React Native, Expo Router, TypeScript), with a dark "night drive" design in blue and gold. It talks to the RideShare backend API.
 
 ## Screens
 
-- **Log in / Create account / Reset password**, with "Remember me".
+- **Welcome**: an animated night-drive scene (moving skyline and a car on the road).
+- **Create account**: with email and password, or one tap with **Sign up with Google**.
+- **Log in / Reset password**, with "Remember me".
 - **Face check**: the camera guides the member through a few moves (look straight, turn, smile) and captures each photo automatically.
 - **Search**: pick where from, where to and the day, then browse rides and book a seat.
 - **Trips**: your bookings, with cancel.

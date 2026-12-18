@@ -88,7 +88,7 @@ function PhotoBox({ label, photo, onPress }: { label: string; photo: Photo | nul
   return (
     <Pressable
       onPress={onPress}
-      style={{ flex: 1, height: 130, borderRadius: 14, borderWidth: 1.5, borderColor: colors.border, borderStyle: 'dashed', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }}
+      style={{ flex: 1, height: 130, borderRadius: 14, borderWidth: 1.5, borderColor: colors.border, borderStyle: 'dashed', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card }}
     >
       {photo ? (
         <Image source={{ uri: photo.uri }} style={{ width: '100%', height: '100%' }} />

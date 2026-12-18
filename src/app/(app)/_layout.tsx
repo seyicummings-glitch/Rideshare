@@ -13,6 +13,7 @@ export default function AppLayout() {
         headerShadowVisible: false,
         headerStyle: { backgroundColor: colors.bg },
         headerBackButtonDisplayMode: 'minimal',
+        contentStyle: { backgroundColor: colors.bg },
       }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
