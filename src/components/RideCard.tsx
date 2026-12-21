@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 
 import { priceText, ratingText, whenText, type Ride } from '@/lib/models';
+import { Avatar } from './social';
 import { Card, colors, s } from './ui';
 
 /** One ride in a list: time, route, driver, seats and price. */
@@ -21,8 +22,8 @@ export function RideCard({ ride, onPress, footer }: { ride: Ride; onPress?: () =
       <View style={{ height: 1, backgroundColor: colors.border, marginVertical: 12 }} />
       <View style={[s.row, { justifyContent: 'space-between' }]}>
         <View style={[s.row, { flex: 1 }]}>
-          <Ionicons name="person-circle-outline" size={20} color={colors.muted} />
-          <Text style={{ marginLeft: 6, color: colors.text, flexShrink: 1 }} numberOfLines={1}>
+          <Avatar name={ride.driver.full_name} url={ride.driver.avatar_url} size={24} />
+          <Text style={{ marginLeft: 8, color: colors.text, flexShrink: 1 }} numberOfLines={1}>
             {ride.driver.full_name} · {ratingText(ride.driver)}
           </Text>
         </View>

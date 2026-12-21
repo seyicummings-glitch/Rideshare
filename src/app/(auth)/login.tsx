@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
 
-import { GlassCard, GoldButton, LinkText, Logo, night, NightCheck, NightField, NightPage, SafetyNote } from '@/components/night';
+import { GoogleSignIn } from '@/components/GoogleSignIn';
+import { GlassCard, GoldButton, LinkText, Logo, night, NightCheck, NightField, NightPage, OrLine, SafetyNote } from '@/components/night';
 import { showError } from '@/components/ui';
 import { api, ApiError, rememberedEmail } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -77,13 +78,20 @@ export default function LoginScreen() {
           textContentType="password"
           onSubmitEditing={() => submit().catch(showError)}
         />
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+        <Pressable
+          onPress={() => router.push({ pathname: '/reset', params: { email: email.trim() } })}
+          hitSlop={10}
+          style={{ alignSelf: 'flex-end', marginTop: -4, marginBottom: 14 }}>
+          <Text style={{ color: night.gold, fontWeight: '700', fontSize: 16 }}>Forgot password?</Text>
+        </Pressable>
+        <View style={{ marginBottom: 20 }}>
           <NightCheck checked={remember} onChange={setRemember}>
             <Text style={{ color: night.text, fontSize: 15 }}>Remember me</Text>
           </NightCheck>
-          <LinkText onPress={() => router.push({ pathname: '/reset', params: { email: email.trim() } })}>Forgot Password?</LinkText>
         </View>
         <GoldButton title="Log In" onPress={submit} />
+        <OrLine />
+        <GoogleSignIn title="Log in with Google" remember={remember} />
         <Text style={{ color: '#E4E7EF', textAlign: 'center', fontSize: 16, marginTop: 18 }}>
           Don't have an account? <LinkText onPress={() => router.replace('/register')}>Register</LinkText>
         </Text>

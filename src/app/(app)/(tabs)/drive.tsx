@@ -93,6 +93,7 @@ function ApprovedDriver() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
         <Button title="Offer a ride" icon="add-circle-outline" onPress={offer} />
+        <Button title="Ride requests near you" variant="outline" icon="hand-left-outline" onPress={() => router.push('/requests')} />
       </View>
       <Segments options={['Upcoming', 'History']} selected={upcoming ? 0 : 1} onSelect={(i) => setUpcoming(i === 0)} />
       {loading && !data ? (

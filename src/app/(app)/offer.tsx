@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 
-import { DayPicker, PlaceField, TimePicker } from '@/components/pickers';
+import { DateField, PlaceField, TimePicker } from '@/components/pickers';
 import { Button, colors, ErrorView, Field, Loading, s, Screen, Stepper, Toggle, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import { whenText, type Place, type Vehicle } from '@/lib/models';
@@ -51,7 +51,7 @@ export default function OfferRideScreen() {
     <Screen>
       <PlaceField label="Leaving from" value={from} onChange={setFrom} icon="radio-button-on" />
       <PlaceField label="Going to" value={to} onChange={setTo} />
-      <DayPicker value={when} onChange={setWhen} days={90} />
+      <DateField label="Departure date" value={when} onChange={setWhen} min={new Date()} max={new Date(Date.now() + 90 * 86400000)} />
       <TimePicker value={when} onChange={setWhen} />
       <Text style={[s.muted, { marginBottom: 14 }]}>Departure: {whenText(when)}</Text>
 

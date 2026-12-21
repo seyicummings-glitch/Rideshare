@@ -1,11 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Alert, Pressable, Text, View } from 'react-native';
 
+import { NavigateButton } from '@/components/googleMap';
+import { RideMap } from '@/components/maps';
 import { RideCard } from '@/components/RideCard';
+import { Avatar } from '@/components/social';
 import { Button, Card, Chip, colors, confirm, ErrorView, Loading, s, Screen, showError, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
-import { bookingStatusText, isActiveBooking, ratingText, rideStatusText, type Booking, type Ride } from '@/lib/models';
+import { bookingStatusText, isActiveBooking, moneyText, ratingText, rideStatusText, type Booking, type Ride } from '@/lib/models';
 
 /** The driver's view of one ride: passengers, requests, cancel and finish. */
 export default function ManageRideScreen() {
@@ -47,8 +50,15 @@ export default function ManageRideScreen() {
     if (ok) await act(`/rides/${ride.id}/cancel`, 'Ride cancelled');
   };
 
+  const markPaid = async (b: Booking) => {
+    const amount = moneyText(b.seats * ride.price_per_seat, ride.currency);
+    const ok = await confirm('Cash received?', `${b.passenger?.full_name ?? 'The passenger'} paid you ${amount}.`, 'Yes, paid');
+    if (ok) await act(`/bookings/${b.id}/paid`);
+  };
+
   return (
     <Screen>
+      <RideMap from={ride.origin} to={ride.destination} height={170} />
       <RideCard
         ride={ride}
         footer={<Chip text={rideStatusText[ride.status] ?? ride.status} tone={ride.status === 'scheduled' ? 'good' : ride.status === 'cancelled' ? 'bad' : 'neutral'} />}
@@ -59,6 +69,11 @@ export default function ManageRideScreen() {
         <Passenger
           key={b.id}
           booking={b}
+          extra={
+            <View style={{ marginTop: 10 }}>
+              <SmallButton icon="chatbubbles-outline" text="Message" onPress={() => router.push(`/chat/${b.id}`)} />
+            </View>
+          }
           actions={
             upcoming && (
               <View style={[s.row, { gap: 12 }]}>
@@ -77,7 +92,20 @@ export default function ManageRideScreen() {
       <Text style={s.h2}>Passengers ({seatsTaken} seats)</Text>
       {confirmed.length === 0 && <Text style={s.muted}>No passengers yet.</Text>}
       {confirmed.map((b) => (
-        <Passenger key={b.id} booking={b} />
+        <Passenger
+          key={b.id}
+          booking={b}
+          extra={
+            <View style={[s.row, { gap: 10, marginTop: 10, flexWrap: 'wrap' }]}>
+              <SmallButton icon="chatbubbles-outline" text="Message" onPress={() => router.push(`/chat/${b.id}`)} />
+              {b.paid_at ? (
+                <Chip text="Paid in cash ✓" tone="good" />
+              ) : (
+                ride.price_per_seat > 0 && ride.status !== 'cancelled' && <SmallButton icon="cash-outline" text="Mark paid" onPress={() => markPaid(b)} />
+              )}
+            </View>
+          }
+        />
       ))}
 
       {others.length > 0 && <Text style={s.h2}>Other</Text>}
@@ -85,15 +113,34 @@ export default function ManageRideScreen() {
         <Passenger key={b.id} booking={b} />
       ))}
 
+      {ride.status === 'scheduled' && (
+        <View style={{ marginTop: 16 }}>
+          <NavigateButton to={ride.origin} label="Navigate to the pick-up" />
+          <NavigateButton to={ride.destination} label="Navigate to the drop-off" />
+        </View>
+      )}
+
       <View style={{ marginTop: 20 }}>
         {departed && <Button title="Mark ride as finished" onPress={() => act(`/rides/${ride.id}/complete`, 'Ride finished')} />}
+        {ride.status === 'completed' && confirmed.length > 0 && (
+          <Button title="Rate your passengers" variant="outline" icon="star-outline" onPress={() => router.push('/rate')} />
+        )}
         {upcoming && <Button title="Cancel this ride" variant="danger" onPress={cancelRide} />}
       </View>
     </Screen>
   );
 }
 
-function Passenger({ booking, actions }: { booking: Booking; actions?: React.ReactNode }) {
+function SmallButton({ icon, text, onPress }: { icon: keyof typeof Ionicons.glyphMap; text: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [s.row, { borderWidth: 1, borderColor: colors.brand, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 }, pressed && { opacity: 0.6 }]}>
+      <Ionicons name={icon} size={16} color={colors.brand} style={{ marginRight: 6 }} />
+      <Text style={{ color: colors.brand, fontWeight: '600' }}>{text}</Text>
+    </Pressable>
+  );
+}
+
+function Passenger({ booking, actions, extra }: { booking: Booking; actions?: React.ReactNode; extra?: React.ReactNode }) {
   const p = booking.passenger;
   const details = [
     `${booking.seats} seat${booking.seats > 1 ? 's' : ''}`,
@@ -103,7 +150,9 @@ function Passenger({ booking, actions }: { booking: Booking; actions?: React.Rea
   return (
     <Card>
       <View style={s.row}>
-        <Ionicons name="person-circle" size={40} color={colors.border} style={{ marginRight: 10 }} />
+        <View style={{ marginRight: 10 }}>
+          <Avatar name={p?.full_name ?? '?'} url={p?.avatar_url} size={42} onPress={p ? () => router.push(`/user/${p.id}`) : undefined} />
+        </View>
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>{p?.full_name ?? 'Passenger'}</Text>
           <Text style={s.muted}>{details.join(' · ')}</Text>
@@ -111,6 +160,7 @@ function Passenger({ booking, actions }: { booking: Booking; actions?: React.Rea
         </View>
         {actions}
       </View>
+      {extra}
     </Card>
   );
 }

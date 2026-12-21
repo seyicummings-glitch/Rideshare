@@ -1,11 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
 
+import { NavigateButton } from '@/components/googleMap';
+import { RideMap } from '@/components/maps';
+import { Avatar } from '@/components/social';
 import { Button, Card, Chip, colors, confirm, ErrorView, Field, Loading, s, Screen, Stepper, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { requestRideNow } from '@/lib/requestRide';
 import { bookingStatusText, isActiveBooking, priceText, ratingText, vehicleText, whenText, type Booking, type Ride } from '@/lib/models';
 
 /** A ride as a passenger sees it, with the Book button. */
@@ -48,12 +52,20 @@ export default function RideDetailScreen() {
   return (
     <Screen>
       <Text style={s.title}>{whenText(ride.departure_at)}</Text>
+      <RideMap from={ride.origin} to={ride.destination} />
       <Card>
         <Line icon="radio-button-on" title={ride.origin.name} sub="Pick-up" />
         <Line icon="location" title={ride.destination.name} sub="Drop-off" />
       </Card>
       <Card>
-        <Line icon="person-circle-outline" title={ride.driver.full_name} sub={ratingText(ride.driver)} />
+        <Pressable onPress={() => router.push(`/user/${ride.driver.id}`)} style={[s.row, { paddingVertical: 6 }]}>
+          <Avatar name={ride.driver.full_name} url={ride.driver.avatar_url} size={40} />
+          <View style={{ flex: 1, marginLeft: 12 }}>
+            <Text style={{ fontSize: 16, color: colors.text, fontWeight: '600' }}>{ride.driver.full_name}</Text>
+            <Text style={s.muted}>{ratingText(ride.driver)} · See profile</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+        </Pressable>
         <Line
           icon="car-outline"
           title={vehicleText(ride)}
@@ -71,13 +83,20 @@ export default function RideDetailScreen() {
         <Text style={[s.muted, { marginTop: 6 }]}>
           {ride.instant_booking ? 'Instant booking – confirmed right away' : 'The driver approves each request'}
         </Text>
-        <Text style={[s.muted, { marginTop: 2 }]}>Pay the driver directly. In-app payment is coming soon.</Text>
+        <Text style={[s.muted, { marginTop: 2 }]}>Pay the driver in cash. They mark it as paid and it shows in your wallet.</Text>
       </Card>
 
       {ride.my_booking_status && (
         <View style={{ marginBottom: 8 }}>
           <Chip text={`Your booking: ${bookingStatusText[ride.my_booking_status] ?? ride.my_booking_status}`} tone={ride.my_booking_status === 'confirmed' ? 'good' : 'neutral'} />
         </View>
+      )}
+      {active && ride.status === 'scheduled' && <NavigateButton to={ride.origin} label="Directions to the pick-up" />}
+      {ride.my_booking_id && (active || ride.status === 'completed') && (
+        <Button title="Message the driver" variant="outline" icon="chatbubbles-outline" onPress={() => router.push(`/chat/${ride.my_booking_id}`)} />
+      )}
+      {ride.status === 'completed' && ride.my_booking_status === 'confirmed' && (
+        <Button title="Rate this trip" variant="outline" icon="star-outline" onPress={() => router.push('/rate')} />
       )}
       {active && !departed && <Button title="Cancel my booking" variant="danger" onPress={cancel} />}
       {canBook && (
@@ -88,6 +107,14 @@ export default function RideDetailScreen() {
         </>
       )}
       {mine && <Text style={s.muted}>This is your ride. Manage it from the Drive tab.</Text>}
+      {!mine && !active && (
+        <View style={{ marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderColor: colors.border }}>
+          <Text style={[s.muted, { marginBottom: 4 }]}>
+            Can't wait for this time? Ask every driver near {ride.origin.name.split(',')[0]} to take you now on this route.
+          </Text>
+          <Button title="Request a ride now on this route" variant="outline" icon="hand-left-outline" onPress={() => requestRideNow(ride.origin, ride.destination, seats)} />
+        </View>
+      )}
     </Screen>
   );
 }

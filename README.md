@@ -8,10 +8,19 @@ The RideShare phone app for iOS and Android, built with **Expo** (React Native, 
 - **Create account**: with email and password, or one tap with **Sign up with Google**.
 - **Log in / Reset password**, with "Remember me".
 - **Face check**: the camera guides the member through a few moves (look straight, turn, smile) and captures each photo automatically.
-- **Search**: pick where from, where to and the day, then browse rides and book a seat.
+- **Find a ride**: browse every available ride, or pick where from and where to and search that route, then book a seat or ask all nearby drivers for a ride now.
+- **Place search**: Google address search, or drop a pin on the map.
+- **Request a ride now**: choose where from, where to and the seats. Drivers nearby send their price and you choose one.
+- **Ride requests (drivers)**: open requests near your location, with the distance; send your price.
+- **Ride details**: a map of the route, the driver's profile, booking and chat.
 - **Trips**: your bookings, with cancel.
-- **Drive**: apply as a driver, add vehicles, offer rides, and manage the passengers of each ride.
-- **Profile**: your details, log out, delete account.
+- **Drive**: apply as a driver, add vehicles, offer rides, and manage the passengers of each ride (accept, message, mark cash as paid).
+- **Messages**: chat with your driver or passengers.
+- **Notifications**: a list in the app and push notifications on the phone. Badges show unread counts.
+- **Ratings**: rate the people you travelled with; see anyone's reviews on their profile.
+- **Wallet**: cash earned as a driver and spent as a passenger.
+- **Profile**: photo, name, phone and bio; log out, delete account.
+- **Admin** (admin accounts only): review driver applications and their photos.
 
 ## Getting started
 

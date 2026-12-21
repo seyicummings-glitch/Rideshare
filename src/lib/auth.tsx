@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { api, ApiError, rememberedEmail, session, setLoggedOutHandler } from './api';
 import type { Profile } from './models';
+import { unregisterPush } from './push';
 
 export type Stage = 'loading' | 'loggedOut' | 'needsFace' | 'active';
 
@@ -111,6 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await session.clear();
       },
       async logout() {
+        await unregisterPush();
         try {
           await api.post('/auth/logout');
         } catch {
