@@ -126,6 +126,7 @@ def _row(viewer_status: str | None, driver_id: uuid.UUID) -> dict:
         "driver_name": "Ayse",
         "driver_rating_avg": 4.8,
         "driver_rating_count": 12,
+        "driver_avatar_path": None,
         "make": "Toyota",
         "model": "Corolla",
         "color": "White",

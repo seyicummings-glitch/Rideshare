@@ -11,6 +11,7 @@ from app.core.security import CurrentUser, require_active_user
 from app.db import get_connection
 from app.schemas.rides import BookingResponse
 from app.services import ride_rules as rules
+from app.services.notify import notify
 from app.services.rides_repo import (
     BOOKING_COLUMNS,
     RIDE_SELECT,
@@ -66,8 +67,9 @@ async def _lock_booking(conn: asyncpg.Connection, booking_id: UUID) -> asyncpg.R
     await conn.execute("select 1 from public.rides where id = $1 for update", ride_id)
     return await conn.fetchrow(
         """
-        select b.id, b.ride_id, b.passenger_id, b.seats, b.status::text as status,
-               r.driver_id, r.status::text as ride_status, r.departure_at, r.seats_available
+        select b.id, b.ride_id, b.passenger_id, b.seats, b.status::text as status, b.paid_at,
+               r.driver_id, r.status::text as ride_status, r.departure_at, r.seats_available,
+               r.destination_name, r.price_per_seat, r.currency::text as currency
           from public.bookings b
           join public.rides r on r.id = b.ride_id
          where b.id = $1
@@ -114,6 +116,14 @@ async def cancel_booking(booking_id: UUID, user: User, conn: Conn) -> BookingRes
             )
         if late:
             await add_late_cancel(conn, user.id)
+    await notify(
+        conn,
+        b["driver_id"],
+        "booking_cancelled",
+        "A passenger cancelled",
+        f"{user.full_name} cancelled their seat on your ride to {b['destination_name']}.",
+        {"url": f"/manage/{b['ride_id']}", "ride_id": str(b["ride_id"])},
+    )
     return await _response(conn, booking_id, user.id)
 
 
@@ -150,6 +160,14 @@ async def accept_booking(booking_id: UUID, user: User, conn: Conn) -> BookingRes
             b["ride_id"],
             b["seats"],
         )
+    await notify(
+        conn,
+        b["passenger_id"],
+        "booking_confirmed",
+        "Booking confirmed ✅",
+        f"Your seat to {b['destination_name']} is confirmed. Have a good trip!",
+        {"url": f"/ride/{b['ride_id']}", "ride_id": str(b["ride_id"])},
+    )
     return await _response(conn, booking_id, user.id)
 
 
@@ -157,9 +175,44 @@ async def accept_booking(booking_id: UUID, user: User, conn: Conn) -> BookingRes
 async def reject_booking(booking_id: UUID, user: User, conn: Conn) -> BookingResponse:
     """Driver turns down a booking request."""
     async with conn.transaction():
-        await _driver_decision(conn, booking_id, user.id)
+        b = await _driver_decision(conn, booking_id, user.id)
         await conn.execute(
             "update public.bookings set status = 'rejected', decided_at = now() where id = $1",
             booking_id,
         )
+    await notify(
+        conn,
+        b["passenger_id"],
+        "booking_rejected",
+        "Booking not accepted",
+        f"The driver could not take you to {b['destination_name']}. Try another ride.",
+        {"url": "/trips"},
+    )
+    return await _response(conn, booking_id, user.id)
+
+
+@router.post("/{booking_id}/paid", response_model=BookingResponse)
+async def mark_paid(booking_id: UUID, user: User, conn: Conn) -> BookingResponse:
+    """Driver confirms the passenger paid in cash."""
+    async with conn.transaction():
+        b = await _lock_booking(conn, booking_id)
+        if b is None or b["driver_id"] != user.id:
+            raise AppError(404, "NOT_FOUND", "Booking not found")
+        if b["status"] != "confirmed":
+            raise AppError(409, "BOOKING_NOT_CONFIRMED", "Only confirmed seats can be paid")
+        if b["paid_at"] is not None:
+            raise AppError(409, "ALREADY_PAID", "This seat is already marked as paid")
+        await conn.execute(
+            "update public.bookings set paid_at = now(), payment_method = 'cash' where id = $1",
+            booking_id,
+        )
+    amount = b["price_per_seat"] * b["seats"]
+    await notify(
+        conn,
+        b["passenger_id"],
+        "payment_recorded",
+        "Payment received",
+        f"The driver confirmed your cash payment of {amount:.2f} {b['currency']}.",
+        {"url": "/wallet"},
+    )
     return await _response(conn, booking_id, user.id)

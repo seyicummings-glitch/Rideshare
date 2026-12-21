@@ -19,8 +19,17 @@ def _clean_text(value: str) -> str:
 class DriverApplicationResponse(BaseModel):
     id: int
     status: str
+    license_holder_name: str | None
     license_number: str
+    license_issued_on: date | None
     license_expiry: date
+    date_of_birth: date | None = None
+    vehicle_make: str | None = None
+    vehicle_model: str | None = None
+    vehicle_color: str | None = None
+    vehicle_year: int | None = None
+    vehicle_plate: str | None = None
+    vehicle_seats: int | None = None
     admin_note: str | None
     created_at: datetime
     reviewed_at: datetime | None
@@ -107,6 +116,7 @@ class PersonSummary(BaseModel):
     full_name: str
     rating_avg: float
     rating_count: int
+    avatar_url: str | None = None
 
 
 class VehicleSummary(BaseModel):
@@ -162,5 +172,6 @@ class BookingResponse(BaseModel):
     message: str | None
     late_cancel: bool
     created_at: datetime
+    paid_at: datetime | None = None
     passenger: PersonSummary | None = None
     ride: RideResponse | None = None

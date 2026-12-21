@@ -9,8 +9,15 @@ Built with **FastAPI** and **Supabase** (Auth, Postgres + PostGIS, Storage, pg_c
 - **Accounts**: register with email or with Google, email verification, login with lockout after repeated failures, token refresh, logout, password reset by emailed code, profile edit, account deletion.
 - **Face check**: every member completes a live selfie scan (look straight, turn left/right, smile, look up). Photos are measured on the server with MediaPipe Face Landmarker; the reference photo is kept in a private bucket.
 - **Drivers**: members apply with their driving licence; admins approve, reject or ask for more information. Approved drivers register up to 5 vehicles.
-- **Rides**: drivers publish rides (route, time, seats, price). Passengers search by pickup and drop-off distance (PostGIS) and date.
+- **Rides**: drivers publish rides (route, time, seats, price). Passengers browse every upcoming ride with free seats (`/rides/available`) or search a route by pickup and drop-off distance (PostGIS).
 - **Bookings**: instant or on-request booking, accept/reject by the driver, cancellations on both sides with late-cancel tracking. Pending requests expire and past rides complete automatically (pg_cron).
+- **Ride requests**: a passenger asks for a ride now (places and seats only; the time is set when they post, and the request stays open 30 minutes). Approved drivers see open requests near them and send their price; drivers who often start rides nearby are notified. The passenger chooses an offer, which creates a ride starting 15 minutes later with a confirmed booking.
+- **Profiles**: photo, name, phone and a short bio. Public profiles show the rating, trip counts and reviews.
+- **Ratings**: after a completed ride, drivers and passengers rate each other (1–5 stars and a comment) within two weeks.
+- **Chat**: one conversation per booking between the driver and the passenger.
+- **Notifications**: an in-app list plus phone push notifications (Expo push) for bookings, answers, cancellations, messages, payments and ratings.
+- **Payments**: cash. The driver marks a seat as paid; both sides see it in their wallet.
+- **Places**: address search and reverse geocoding through Google Maps, with the API key kept on the server.
 - **Admin**: review driver applications and documents, view a member's face photo. Every access is logged.
 
 ## Project layout
@@ -56,6 +63,18 @@ Supabase's built-in email is limited to a few messages per hour. For real use, s
 
 New Google members accept the terms once in the app (`POST /auth/google/complete`).
 
+### Maps
+
+Create an API key in Google Cloud and enable **Maps JavaScript API**, **Places API (New)**, **Geocoding API** and **Routes API** (billing must be on; Google gives a free monthly allowance). Put it in `GOOGLE_MAPS_API_KEY` in `.env`, restricted to those four APIs, and set a daily quota.
+
+- The app shows a real Google map (`/maps/embed`, loaded in a web view), searches places, names the spot under the pin and draws driving routes with distance and time (`/maps/route`).
+- For tighter security, use a second key for the in-app map in `GOOGLE_MAPS_BROWSER_KEY`, restricted by HTTP referrer to your server's address.
+- Without a key, the server uses free OpenStreetMap services instead: [Photon](https://photon.komoot.io) for search and addresses, and [OSRM](https://project-osrm.org) for driving routes (`app/services/osm.py`, answers cached for 6 hours). Their public servers are for light use; switch to Google or your own servers before launch.
+
+### Push notifications
+
+The server sends notifications through Expo's push service; nothing is needed for development. If you turn on *Enhanced security for push notifications* in your Expo account, put the access token in `EXPO_ACCESS_TOKEN`.
+
 ### Face check providers
 
 Set `LIVENESS_PROVIDER` in `.env`:
@@ -74,5 +93,7 @@ pytest
 ```
 
 ## Helper scripts
+
+`scripts/make_admin.py you@example.com` gives an account admin rights (add `--remove` to take them away). Admins see an **Admin** tab in the app.
 
 `scripts/set_password.py` sets a new password for an account (useful in development when email is not set up yet). It asks for the email and the new password; the password is typed hidden.

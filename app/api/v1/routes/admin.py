@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from app.core.errors import AppError
 from app.core.security import CurrentUser, require_admin
 from app.db import get_connection
+from app.services.notify import notify
 from app.services.ride_rules import ADMIN_DECISIONS, OPEN_APPLICATION
 from app.services.supabase_auth import SupabaseAuth, get_supabase_auth
 
@@ -72,17 +73,32 @@ class ApplicationListItem(BaseModel):
     user_id: UUID
     full_name: str
     status: str
+    license_holder_name: str | None
     license_number: str
+    license_issued_on: date | None
     license_expiry: date
+    date_of_birth: date | None = None
+    vehicle_make: str | None = None
+    vehicle_model: str | None = None
+    vehicle_color: str | None = None
+    vehicle_year: int | None = None
+    vehicle_plate: str | None = None
+    vehicle_seats: int | None = None
     admin_note: str | None
     created_at: datetime
     reviewed_at: datetime | None
 
 
 class ApplicationDocumentsResponse(BaseModel):
-    front_url: str
-    back_url: str
+    front_url: str | None
+    back_url: str | None
     expires_in: int
+    car_front_url: str | None = None
+    car_back_url: str | None = None
+    car_interior_url: str | None = None
+    registration_url: str | None = None
+    insurance_url: str | None = None
+    selfie_url: str | None = None
 
 
 class DecisionRequest(BaseModel):
@@ -101,8 +117,11 @@ async def list_driver_applications(
     """Oldest first, so the queue is handled in order."""
     rows = await conn.fetch(
         """
-        select a.id, a.user_id, p.full_name, a.status::text as status, a.license_number,
-               a.license_expiry, a.admin_note, a.created_at, a.reviewed_at
+        select a.id, a.user_id, p.full_name, a.status::text as status,
+               a.license_holder_name, a.license_number, a.license_issued_on,
+               a.license_expiry, a.date_of_birth, a.vehicle_make, a.vehicle_model,
+               a.vehicle_color, a.vehicle_year, a.vehicle_plate, a.vehicle_seats,
+               a.admin_note, a.created_at, a.reviewed_at
           from public.driver_applications a
           join public.profiles p on p.id = a.user_id
          where a.status = $1::public.driver_status
@@ -128,7 +147,9 @@ async def view_driver_documents(
     """Licence photos. Every view is logged."""
     row = await conn.fetchrow(
         """
-        select user_id, license_front_path, license_back_path
+        select user_id, license_front_path, license_back_path, car_front_path,
+               car_back_path, car_interior_path, registration_path, insurance_path,
+               selfie_path
           from public.driver_applications where id = $1
         """,
         application_id,
@@ -144,10 +165,19 @@ async def view_driver_documents(
         row["user_id"],
         reason,
     )
-    front = await auth.signed_url(DOCS_BUCKET, row["license_front_path"], SIGNED_URL_SECONDS)
-    back = await auth.signed_url(DOCS_BUCKET, row["license_back_path"], SIGNED_URL_SECONDS)
+    async def url(path: str | None) -> str | None:
+        return await auth.signed_url(DOCS_BUCKET, path, SIGNED_URL_SECONDS) if path else None
+
     return ApplicationDocumentsResponse(
-        front_url=front, back_url=back, expires_in=SIGNED_URL_SECONDS
+        front_url=await url(row["license_front_path"]),
+        back_url=await url(row["license_back_path"]),
+        car_front_url=await url(row["car_front_path"]),
+        car_back_url=await url(row["car_back_path"]),
+        car_interior_url=await url(row["car_interior_path"]),
+        registration_url=await url(row["registration_path"]),
+        insurance_url=await url(row["insurance_path"]),
+        selfie_url=await url(row["selfie_path"]),
+        expires_in=SIGNED_URL_SECONDS,
     )
 
 
@@ -162,7 +192,9 @@ async def decide_driver_application(
     async with conn.transaction():
         current = await conn.fetchrow(
             """
-            select user_id, status::text as status from public.driver_applications
+            select user_id, status::text as status, vehicle_make, vehicle_model,
+                   vehicle_color, vehicle_year, vehicle_plate, vehicle_seats
+              from public.driver_applications
              where id = $1 for update
             """,
             application_id,
@@ -193,7 +225,42 @@ async def decide_driver_application(
             current["user_id"],
             new_status,
         )
+        if new_status == "approved" and current["vehicle_plate"]:
+            await _add_approved_vehicle(conn, current)
+    texts = {
+        "approved": (
+            "You're a driver now 🚗",
+            "You were approved and your car was added. Offer a ride!",
+        ),
+        "rejected": ("Driver application not approved", body.note or "See the Drive tab."),
+        "needs_info": ("More information needed", body.note or "See the Drive tab."),
+        "under_review": ("Application in review", "We are checking your licence."),
+    }
+    title, text = texts.get(new_status, ("Driver application updated", "See the Drive tab."))
+    await notify(conn, current["user_id"], "driver_application", title, text, {"url": "/drive"})
     return await _application_by_id(conn, application_id)
+
+
+async def _add_approved_vehicle(conn: asyncpg.Connection, app: asyncpg.Record) -> None:
+    """The car checked with the application goes straight into the driver's vehicles."""
+    exists = await conn.fetchval(
+        "select 1 from public.vehicles where plate = $1 and is_active", app["vehicle_plate"]
+    )
+    if exists:
+        return
+    await conn.execute(
+        """
+        insert into public.vehicles (owner_id, make, model, color, year, plate, seats)
+        values ($1, $2, $3, $4, $5, $6, $7)
+        """,
+        app["user_id"],
+        app["vehicle_make"],
+        app["vehicle_model"],
+        app["vehicle_color"],
+        app["vehicle_year"],
+        app["vehicle_plate"],
+        app["vehicle_seats"],
+    )
 
 
 async def _application_by_id(
@@ -201,8 +268,11 @@ async def _application_by_id(
 ) -> ApplicationListItem:
     row = await conn.fetchrow(
         """
-        select a.id, a.user_id, p.full_name, a.status::text as status, a.license_number,
-               a.license_expiry, a.admin_note, a.created_at, a.reviewed_at
+        select a.id, a.user_id, p.full_name, a.status::text as status,
+               a.license_holder_name, a.license_number, a.license_issued_on,
+               a.license_expiry, a.date_of_birth, a.vehicle_make, a.vehicle_model,
+               a.vehicle_color, a.vehicle_year, a.vehicle_plate, a.vehicle_seats,
+               a.admin_note, a.created_at, a.reviewed_at
           from public.driver_applications a
           join public.profiles p on p.id = a.user_id
          where a.id = $1

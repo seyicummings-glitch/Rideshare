@@ -57,7 +57,10 @@ def _jwks_client() -> jwt.PyJWKClient:
 
 def decode_access_token(token: str) -> dict[str, Any]:
     settings = get_settings()
-    options = {"require": ["exp", "sub", "aud"]}
+    # The issued-at time is not checked: this server and Supabase never agree to the
+    # exact second, so a token issued a moment ago can look like it comes from the
+    # future. Expiry is still checked strictly.
+    options = {"require": ["exp", "sub", "aud"], "verify_iat": False}
     try:
         header = jwt.get_unverified_header(token)
         if header.get("alg") == "HS256":

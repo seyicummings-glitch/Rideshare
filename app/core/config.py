@@ -28,6 +28,12 @@ class Settings(BaseSettings):
 
     cron_secret: str
     hibp_enabled: bool = True
+    # Google Places / Geocoding, for address search. Address search is off when empty.
+    google_maps_api_key: str | None = None
+    # Key used by the map shown inside the app. Falls back to google_maps_api_key.
+    google_maps_browser_key: str | None = None
+    # Optional: only needed if "enhanced push security" is turned on in Expo.
+    expo_access_token: str | None = None
     check_mx: bool = True
 
     # Legal text versions the user accepts at registration.

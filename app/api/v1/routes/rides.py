@@ -20,6 +20,8 @@ from app.schemas.rides import (
     RideResponse,
 )
 from app.services import ride_rules as rules
+from app.services.avatars import avatar_url
+from app.services.notify import notify
 from app.services.rides_repo import (
     BOOKING_COLUMNS,
     RIDE_COLUMNS,
@@ -168,6 +170,32 @@ async def search_rides(
     return [ride_from_row(r, user.id) for r in rows]
 
 
+@router.get("/available", response_model=list[RideResponse])
+async def available_rides(
+    user: User,
+    conn: Conn,
+    seats: Annotated[int, Query(ge=1, le=8)] = 1,
+    limit: Annotated[int, Query(ge=1, le=SEARCH_LIMIT)] = 30,
+) -> list[RideResponse]:
+    """Every upcoming ride with free seats, soonest first, for passengers to browse."""
+    rows = await conn.fetch(
+        f"""
+        {RIDE_SELECT}
+         where r.status = 'scheduled'
+           and r.departure_at > now()
+           and r.seats_available >= $2
+           and r.driver_id <> $1
+           and d.status = 'active'
+         order by r.departure_at
+         limit $3
+        """,  # noqa: S608
+        user.id,
+        seats,
+        limit,
+    )
+    return [ride_from_row(r, user.id) for r in rows]
+
+
 @router.get("/mine", response_model=list[RideResponse])
 async def my_rides(
     user: User,
@@ -212,8 +240,26 @@ async def cancel_ride(ride_id: UUID, user: User, conn: Conn) -> RideResponse:
         if ride["status"] != "scheduled":
             raise AppError(409, "RIDE_NOT_ACTIVE", "This ride is already closed")
         rules.ensure_before_departure(ride["departure_at"])
+        passengers = await conn.fetch(
+            """
+            select passenger_id from public.bookings
+             where ride_id = $1 and status in ('pending', 'confirmed')
+            """,
+            ride_id,
+        )
         await cancel_ride_in_tx(conn, ride_id, user.id)
-    return await _get_ride_or_404(conn, ride_id, user.id)
+    result = await _get_ride_or_404(conn, ride_id, user.id)
+    for p in passengers:
+        await notify(
+            conn,
+            p["passenger_id"],
+            "ride_cancelled",
+            "Ride cancelled",
+            f"Your ride to {result.destination.name} was cancelled by the driver. "
+            "Search again to find another one.",
+            {"url": "/trips"},
+        )
+    return result
 
 
 @router.post("/{ride_id}/complete", response_model=RideResponse)
@@ -238,7 +284,21 @@ async def complete_ride(ride_id: UUID, user: User, conn: Conn) -> RideResponse:
             """,
             ride_id,
         )
-    return await _get_ride_or_404(conn, ride_id, user.id)
+        passengers = await conn.fetch(
+            "select passenger_id from public.bookings where ride_id = $1 and status = 'confirmed'",
+            ride_id,
+        )
+    result = await _get_ride_or_404(conn, ride_id, user.id)
+    for p in passengers:
+        await notify(
+            conn,
+            p["passenger_id"],
+            "rate_driver",
+            "How was your trip? ⭐",
+            f"Rate your ride with {user.full_name.split()[0]} to {result.destination.name}.",
+            {"url": "/trips"},
+        )
+    return result
 
 
 @router.get("/{ride_id}/bookings", response_model=list[BookingResponse])
@@ -250,7 +310,7 @@ async def ride_bookings(ride_id: UUID, user: User, conn: Conn) -> list[BookingRe
     rows = await conn.fetch(
         f"""
         select {BOOKING_COLUMNS}, p.id as passenger_id, p.full_name,
-               p.rating_avg::float8 as rating_avg, p.rating_count
+               p.rating_avg::float8 as rating_avg, p.rating_count, p.avatar_path
           from public.bookings b
           join public.profiles p on p.id = b.passenger_id
          where b.ride_id = $1
@@ -267,11 +327,13 @@ async def ride_bookings(ride_id: UUID, user: User, conn: Conn) -> list[BookingRe
             message=r["message"],
             late_cancel=r["late_cancel"],
             created_at=r["created_at"],
+            paid_at=r["paid_at"],
             passenger=PersonSummary(
                 id=r["passenger_id"],
                 full_name=r["full_name"],
                 rating_avg=r["rating_avg"],
                 rating_count=r["rating_count"],
+                avatar_url=avatar_url(r["avatar_path"]),
             ),
         )
         for r in rows
@@ -332,4 +394,18 @@ async def book_ride(
     except asyncpg.UniqueViolationError as exc:
         raise AppError(409, "ALREADY_BOOKED", "You already have a booking on this ride") from exc
 
-    return BookingResponse(**dict(row), ride=await fetch_ride(conn, ride_id, user.id))
+    ride_info = await fetch_ride(conn, ride_id, user.id)
+    seats = f"{body.seats} seat{'s' if body.seats > 1 else ''}"
+    if booking_status == "confirmed":
+        title, text = "New passenger 🎉", f"{user.full_name} booked {seats} on your ride"
+    else:
+        title, text = "New booking request", f"{user.full_name} asks for {seats} on your ride"
+    await notify(
+        conn,
+        ride["driver_id"],
+        "booking_new",
+        title,
+        f"{text} to {ride_info.destination.name}.",
+        {"url": f"/manage/{ride_id}", "ride_id": str(ride_id)},
+    )
+    return BookingResponse(**dict(row), ride=ride_info)

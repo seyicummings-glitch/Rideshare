@@ -6,6 +6,7 @@ from uuid import UUID
 import asyncpg
 
 from app.schemas.rides import PersonSummary, Place, RideResponse, VehicleSummary
+from app.services.avatars import avatar_url
 from app.services.ride_rules import can_see_plate, is_late_cancel
 
 # $1 is always the viewer's id (used for "my booking" on each ride).
@@ -19,7 +20,7 @@ RIDE_COLUMNS = """
            r.price_per_seat::float8 as price_per_seat, r.currency::text as currency,
            r.instant_booking, r.notes, r.driver_id,
            d.full_name as driver_name, d.rating_avg::float8 as driver_rating_avg,
-           d.rating_count as driver_rating_count,
+           d.rating_count as driver_rating_count, d.avatar_path as driver_avatar_path,
            v.make, v.model, v.color, v.year, v.plate,
            mb.id as my_booking_id, mb.status::text as my_booking_status
 """
@@ -40,7 +41,8 @@ RIDE_FROM = """
 RIDE_SELECT = f"select {RIDE_COLUMNS} {RIDE_FROM}"
 
 BOOKING_COLUMNS = """
-    b.id, b.ride_id, b.seats, b.status::text as status, b.message, b.late_cancel, b.created_at
+    b.id, b.ride_id, b.seats, b.status::text as status, b.message, b.late_cancel, b.created_at,
+    b.paid_at
 """
 
 
@@ -72,6 +74,7 @@ def ride_from_row(row: asyncpg.Record | dict[str, Any], viewer_id: UUID) -> Ride
             full_name=row["driver_name"],
             rating_avg=row["driver_rating_avg"],
             rating_count=row["driver_rating_count"],
+            avatar_url=avatar_url(row["driver_avatar_path"]),
         ),
         vehicle=VehicleSummary(
             make=row["make"],

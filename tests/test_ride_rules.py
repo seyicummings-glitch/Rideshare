@@ -159,3 +159,54 @@ def test_plate_visibility() -> None:
 
 def test_normalize_plate() -> None:
     assert rules.normalize_plate(" 34 abc-123 ") == "34ABC123"
+
+
+
+def test_license_issue_date_rules() -> None:
+    today = date(2026, 12, 20)
+    rules.ensure_license_issued_ok(date(2018, 5, 1), date(2028, 5, 1), today)
+    for issued, expiry in (
+        (date(2027, 1, 1), date(2030, 1, 1)),  # in the future
+        (date(1900, 1, 1), date(2030, 1, 1)),  # far too old
+        (date(2026, 1, 1), date(2026, 1, 1)),  # not before expiry
+    ):
+        with pytest.raises(AppError) as exc:
+            rules.ensure_license_issued_ok(issued, expiry, today)
+        assert exc.value.code == "LICENSE_ISSUE_DATE"
+
+
+def test_holder_name_is_cleaned() -> None:
+    assert rules.clean_holder_name("  Ada   Lovelace ") == "Ada Lovelace"
+    with pytest.raises(AppError):
+        rules.clean_holder_name("12")
+
+
+# ---- driver application steps ------------------------------------------------------
+
+
+def test_driver_must_be_adult() -> None:
+    from datetime import date
+
+    from app.core.errors import AppError
+    from app.services.ride_rules import ensure_adult
+
+    today = date(2026, 12, 20)
+    ensure_adult(date(2008, 12, 20), today)  # 18 today
+    with pytest.raises(AppError) as err:
+        ensure_adult(date(2008, 12, 21), today)
+    assert err.value.code == "TOO_YOUNG"
+    with pytest.raises(AppError):
+        ensure_adult(date(2027, 1, 1), today)
+
+
+def test_licence_held_for_a_year() -> None:
+    from datetime import date
+
+    from app.core.errors import AppError
+    from app.services.ride_rules import ensure_license_held
+
+    today = date(2026, 12, 20)
+    ensure_license_held(date(2025, 12, 20), today)
+    with pytest.raises(AppError) as err:
+        ensure_license_held(date(2025, 12, 21), today)
+    assert err.value.code == "LICENSE_TOO_NEW"

@@ -47,6 +47,52 @@ def ensure_license_valid(expiry: date, today: date | None = None) -> None:
         raise AppError(422, "LICENSE_EXPIRED", "Your driving licence has expired")
 
 
+MAX_LICENSE_AGE_YEARS = 80
+
+
+def ensure_license_issued_ok(issued: date, expiry: date, today: date | None = None) -> None:
+    today = today or now_utc().date()
+    if issued > today:
+        raise AppError(422, "LICENSE_ISSUE_DATE", "The issue date cannot be in the future")
+    if issued.year < today.year - MAX_LICENSE_AGE_YEARS:
+        raise AppError(422, "LICENSE_ISSUE_DATE", "Check the issue date of your licence")
+    if issued >= expiry:
+        raise AppError(422, "LICENSE_ISSUE_DATE", "The issue date must be before the expiry date")
+
+
+MIN_DRIVER_AGE = 18
+MIN_LICENSE_HELD_YEARS = 1
+
+
+def years_between(start: date, end: date) -> int:
+    """Whole years from `start` to `end` (birthday-style)."""
+    return end.year - start.year - ((end.month, end.day) < (start.month, start.day))
+
+
+def ensure_adult(date_of_birth: date, today: date | None = None) -> None:
+    today = today or now_utc().date()
+    age = years_between(date_of_birth, today)
+    if date_of_birth >= today or age > 100:
+        raise AppError(422, "DATE_OF_BIRTH", "Check your date of birth")
+    if age < MIN_DRIVER_AGE:
+        raise AppError(422, "TOO_YOUNG", f"Drivers must be at least {MIN_DRIVER_AGE} years old")
+
+
+def ensure_license_held(issued: date, today: date | None = None) -> None:
+    today = today or now_utc().date()
+    if years_between(issued, today) < MIN_LICENSE_HELD_YEARS:
+        raise AppError(
+            422, "LICENSE_TOO_NEW", "You need to have held your licence for at least 1 year"
+        )
+
+
+def clean_holder_name(name: str) -> str:
+    cleaned = " ".join(name.split())
+    if len(cleaned) < 2 or not any(ch.isalpha() for ch in cleaned):
+        raise AppError(422, "LICENSE_NAME", "Enter your name as it is written on the licence")
+    return cleaned
+
+
 def ensure_jpeg(content: bytes) -> None:
     if not content.startswith(JPEG_MAGIC):
         raise AppError(422, "INVALID_PHOTO", "Photos must be JPEG images")

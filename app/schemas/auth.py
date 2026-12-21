@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 from uuid import UUID
 
@@ -74,11 +75,42 @@ class ProfileResponse(BaseModel):
     rating_avg: float
     rating_count: int
     created_at: datetime
+    phone: str | None = None
+    bio: str | None = None
+    avatar_url: str | None = None
 
 
 class ProfileUpdateRequest(BaseModel):
     language: str | None = None
     country: str | None = Field(default=None, min_length=2, max_length=2)
+    full_name: str | None = Field(default=None, min_length=2, max_length=100)
+    phone: str | None = Field(default=None, max_length=20)
+    bio: str | None = Field(default=None, max_length=300)
+
+    @field_validator("full_name")
+    @classmethod
+    def clean_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = " ".join(value.split())
+        if len(cleaned) < 2 or not any(ch.isalpha() for ch in cleaned):
+            raise ValueError("Enter your full name")
+        return cleaned
+
+    @field_validator("phone")
+    @classmethod
+    def clean_phone(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = " ".join(value.split())
+        if cleaned and not re.fullmatch(r"\+?[0-9 ]{7,20}", cleaned):
+            raise ValueError("Enter a valid phone number, e.g. +90 533 123 4567")
+        return cleaned
+
+    @field_validator("bio")
+    @classmethod
+    def clean_bio(cls, value: str | None) -> str | None:
+        return value.strip() if value is not None else None
 
     @field_validator("language")
     @classmethod

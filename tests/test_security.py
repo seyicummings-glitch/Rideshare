@@ -26,6 +26,10 @@ def test_valid_token() -> None:
     assert decode_access_token(_token())["email"] == "a@b.com"
 
 
+def test_token_issued_a_moment_ahead_of_our_clock_is_accepted() -> None:
+    assert decode_access_token(_token(iat=int(time.time()) + 2))["email"] == "a@b.com"
+
+
 def test_expired_token_rejected() -> None:
     with pytest.raises(AppError) as exc:
         decode_access_token(_token(exp=int(time.time()) - 10))
