@@ -36,7 +36,8 @@ export async function registerForPush(): Promise<void> {
     if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
     if (status !== 'granted') return;
 
-    const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+    // Set in .env (not app.json), so anyone can open the app in Expo Go without an Expo login.
+    const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID || Constants.expoConfig?.extra?.eas?.projectId || Constants.easConfig?.projectId;
     if (!projectId) return;
     const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
     currentToken = data;

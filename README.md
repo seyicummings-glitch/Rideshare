@@ -7,9 +7,9 @@ The RideShare phone app for iOS and Android, built with **Expo** (React Native, 
 - **Welcome**: an animated night-drive scene (moving skyline and a car on the road).
 - **Create account**: with email and password, or one tap with **Sign up with Google**.
 - **Log in / Reset password**, with "Remember me".
-- **Face check**: the camera guides the member through a few moves (look straight, turn, smile) and captures each photo automatically.
+- **Face check**: the member looks at the camera and it scans their face automatically. No moves to follow, no buttons to press.
 - **Find a ride**: browse every available ride, or pick where from and where to and search that route, then book a seat or ask all nearby drivers for a ride now.
-- **Place search**: Google address search, or drop a pin on the map.
+- **Place search**: search any address, tap a popular place in Lefkoşa, Girne or Mağusa, use your current location (for where you leave from), or drop a pin on the map. The same spot cannot be both start and destination.
 - **Request a ride now**: choose where from, where to and the seats. Drivers nearby send their price and you choose one.
 - **Ride requests (drivers)**: open requests near your location, with the distance; send your price.
 - **Ride details**: a map of the route, the driver's profile, booking and chat.
@@ -28,10 +28,16 @@ Requirements: Node.js 20+, the RideShare backend running, and the **Expo Go** ap
 
 ```bash
 npm install
+cp .env.example .env
+npx expo login
 npx expo start --lan
 ```
 
 Scan the QR code with your phone (Camera app on iPhone, Expo Go on Android). The phone and the computer must be on the same Wi-Fi.
+
+### Expo project
+
+Set `EXPO_PUBLIC_EAS_PROJECT_ID` and `EXPO_OWNER` in `.env` to your own Expo project (create one on expo.dev); `app.config.js` adds them to the app config. Push notifications need the project ID. On iPhone, Expo Go only opens the project for people signed in to an Expo account that is a member of the project's account or organization; Android phones can open it without signing in.
 
 ### Server address
 

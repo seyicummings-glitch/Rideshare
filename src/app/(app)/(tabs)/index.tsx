@@ -42,7 +42,7 @@ export default function SearchScreen() {
         </Text>
       </MiniScene>
       <Card style={{ marginTop: 16, padding: 18 }}>
-        <PlaceField label="Leaving from" value={from} onChange={setFrom} icon="radio-button-on" />
+        <PlaceField label="Leaving from" value={from} onChange={setFrom} other={to} otherLabel={'your "Going to" place'} icon="radio-button-on" />
         <Pressable
           onPress={() => {
             setFrom(to);
@@ -55,7 +55,7 @@ export default function SearchScreen() {
             <Ionicons name="swap-vertical" size={20} color={colors.brand} />
           </View>
         </Pressable>
-        <PlaceField label="Going to" value={to} onChange={setTo} />
+        <PlaceField label="Going to" value={to} onChange={setTo} myLocation={false} other={from} otherLabel={'your "Leaving from" place'} />
         <Stepper label="Seats needed" value={seats} min={1} max={8} onChange={setSeats} />
         <Button title="Search rides" icon="search" onPress={search} />
         <Text style={{ color: colors.muted, fontSize: 13, textAlign: 'center', marginTop: 4 }}>

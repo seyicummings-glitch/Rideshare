@@ -49,8 +49,8 @@ export default function OfferRideScreen() {
 
   return (
     <Screen>
-      <PlaceField label="Leaving from" value={from} onChange={setFrom} icon="radio-button-on" />
-      <PlaceField label="Going to" value={to} onChange={setTo} />
+      <PlaceField label="Leaving from" value={from} onChange={setFrom} other={to} otherLabel={'your "Going to" place'} icon="radio-button-on" />
+      <PlaceField label="Going to" value={to} onChange={setTo} myLocation={false} other={from} otherLabel={'your "Leaving from" place'} />
       <DateField label="Departure date" value={when} onChange={setWhen} min={new Date()} max={new Date(Date.now() + 90 * 86400000)} />
       <TimePicker value={when} onChange={setWhen} />
       <Text style={[s.muted, { marginBottom: 14 }]}>Departure: {whenText(when)}</Text>

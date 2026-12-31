@@ -46,8 +46,8 @@ export default function PostRequestScreen() {
         Ask for a ride now. Drivers near you see your request and send their price. You choose the one you like.
       </Text>
       <Card style={{ padding: 18 }}>
-        <PlaceField label="Pick me up at" value={from} onChange={setFrom} icon="radio-button-on" />
-        <PlaceField label="Take me to" value={to} onChange={setTo} />
+        <PlaceField label="Pick me up at" value={from} onChange={setFrom} other={to} otherLabel={'your "Take me to" place'} icon="radio-button-on" />
+        <PlaceField label="Take me to" value={to} onChange={setTo} myLocation={false} other={from} otherLabel={'your "Pick me up at" place'} />
         {route && <Text style={[s.muted, { marginTop: -6, marginBottom: 10 }]}>🚗 {routeText(route)}</Text>}
         <Stepper label="Seats" value={seats} min={1} max={8} onChange={setSeats} />
         <Field label="Note for drivers (optional)" value={notes} onChangeText={setNotes} maxLength={300} multiline placeholder="e.g. I am at the main gate, I have one suitcase" />

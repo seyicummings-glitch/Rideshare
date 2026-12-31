@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api, ApiError } from '@/lib/api';
 import type { Place } from '@/lib/models';
+import { isSamePlace, POPULAR_PLACES } from '@/lib/popularPlaces';
 import { fetchRoute, GoogleWebMap, routeText, useGoogleMap, type DrivingRoute, type GoogleMapHandle, type LatLng } from './googleMap';
 import { Button, colors, s } from './ui';
 
@@ -122,127 +123,76 @@ async function nameOf(lat: number, lng: number, useGoogle: boolean): Promise<{ n
   return { name: `Pinned spot (${lat.toFixed(4)}, ${lng.toFixed(4)})`, googleOff: !useGoogle };
 }
 
+type MapStart = { lat: number; lng: number; zoom: number };
+
 /**
- * Full-screen map to choose a place, like a maps app: search any address,
- * jump to where you are now, or move the map so the pin sits on the exact spot.
+ * Choosing a place. It opens on a list (no map): search any place or area, tap a
+ * popular place, use my current location (if `myLocation`) or choose on the map.
+ * The map only opens for "use my current location" (to fine-tune the exact spot)
+ * and "choose on the map". `other` is the trip's other end: the same spot cannot
+ * be chosen twice.
  */
-export function PlaceMapPicker({ visible, title, start, onClose, onPick }: {
+export function PlaceMapPicker({ visible, title, start, onClose, onPick, myLocation = true, other, otherLabel = 'the other place' }: {
   visible: boolean;
   title: string;
   start?: Place | null;
   onClose: () => void;
   onPick: (p: Place) => void;
+  myLocation?: boolean;
+  other?: Place | null;
+  otherLabel?: string;
 }) {
-  const map = useRef<MapView>(null);
-  const gmap = useRef<GoogleMapHandle>(null);
-  const googleReady = useGoogleMap();
-  const [googleFailed, setGoogleFailed] = useState(false);
-  const useGoogle = googleReady === true && !googleFailed;
   const insets = useSafeAreaInsets();
-  const [center, setCenter] = useState<{ lat: number; lng: number } | null>(null);
-  const [name, setName] = useState<string | null>(null);
-  const [looking, setLooking] = useState(false);
-  const [locating, setLocating] = useState(false);
+  const [mapStart, setMapStart] = useState<MapStart | null>(null); // null: the list is showing
+  const [city, setCity] = useState(POPULAR_PLACES[0].city);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Suggestion[]>([]);
   const [searching, setSearching] = useState(false);
+  const [locating, setLocating] = useState(false);
   const google = useRef(true);
   const session = useRef(newSession());
-  const knownName = useRef<string | null>(null); // set when a search result moves the map
-  const lookupId = useRef(0);
 
-  /** Moves the map; zoom is like Google's (15 = streets, 17 = buildings). */
-  const flyTo = (lat: number, lng: number, zoom = 15) => {
-    if (useGoogle) gmap.current?.flyTo(lat, lng, zoom);
-    else {
-      const delta = 360 / 2 ** zoom;
-      map.current?.animateToRegion({ latitude: lat, longitude: lng, latitudeDelta: delta, longitudeDelta: delta }, 600);
+  useEffect(() => {
+    if (!visible) return;
+    setMapStart(null);
+    setQuery('');
+    setResults([]);
+    session.current = newSession();
+  }, [visible]);
+
+  /** Checks the place is not the trip's other end, then hands it back. */
+  const finish = (place: Place) => {
+    if (isSamePlace(place, other)) {
+      Alert.alert('Choose a different place', `This is the same spot as ${otherLabel}. A trip needs two different places.`);
+      return;
     }
+    onPick(place);
   };
 
-  const showMe = (pos: Location.LocationObject) =>
-    gmap.current?.setMe(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy ?? 30);
-
-  const goToMe = async (quiet = false) => {
+  const openMapAtMe = async () => {
+    Keyboard.dismiss();
     setLocating(true);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        if (!quiet) Alert.alert('Location is off', 'Allow location for Expo Go / RideShare in your iPhone Settings to use your current position.');
+        Alert.alert('Location is off', 'Allow location for Expo Go / RideShare in your phone Settings to use your current position.');
         return;
       }
-      const last = await Location.getLastKnownPositionAsync();
-      if (last) {
-        showMe(last);
-        flyTo(last.coords.latitude, last.coords.longitude, 15);
-      }
-      const now = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      knownName.current = null;
-      showMe(now);
-      flyTo(now.coords.latitude, now.coords.longitude, 17);
+      const pos = (await Location.getLastKnownPositionAsync()) ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }));
+      setMapStart({ lat: pos.coords.latitude, lng: pos.coords.longitude, zoom: 17 });
     } catch {
-      if (!quiet) Alert.alert('Oops', 'Could not find your position. Try again outside or near a window.');
+      Alert.alert('Oops', 'Could not find your position. Try again outside or near a window.');
     } finally {
       setLocating(false);
     }
   };
 
-  // Open on the chosen place, or on where the user is now.
-  useEffect(() => {
-    if (!visible) return;
-    setQuery('');
-    setResults([]);
-    session.current = newSession();
-    if (start) {
-      knownName.current = start.name;
-      setName(start.name);
-      setCenter({ lat: start.lat, lng: start.lng });
-    } else {
-      setName(null);
-      setCenter(null);
-      goToMe(true);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
-
-  // Keep the blue "you are here" dot moving on the Google map.
-  useEffect(() => {
-    if (!visible || !useGoogle) return;
-    let sub: Location.LocationSubscription | null = null;
-    let live = true;
-    (async () => {
-      const { status } = await Location.getForegroundPermissionsAsync();
-      if (status !== 'granted' || !live) return;
-      sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 5 }, showMe);
-      if (!live) sub.remove();
-    })();
-    return () => {
-      live = false;
-      sub?.remove();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, useGoogle, locating]);
-
-  // Name the spot under the pin once the map stops moving.
-  const onMoved = async (lat: number, lng: number) => {
-    const r = { latitude: lat, longitude: lng };
-    setCenter({ lat, lng });
-    if (knownName.current) {
-      setName(knownName.current);
-      knownName.current = null;
-      return;
-    }
-    const id = ++lookupId.current;
-    setLooking(true);
-    const found = await nameOf(r.latitude, r.longitude, google.current);
-    if (found.googleOff) google.current = false;
-    if (id === lookupId.current) {
-      setName(found.name);
-      setLooking(false);
-    }
+  const openMap = () => {
+    Keyboard.dismiss();
+    setMapStart(start ? { lat: start.lat, lng: start.lng, zoom: 16 } : { lat: HOME_REGION.latitude, lng: HOME_REGION.longitude, zoom: 9 });
   };
 
-  // Search while typing (Google suggestions, or the phone's own search).
+  // Search while typing (server search, or the phone's own search).
   useEffect(() => {
     const q = query.trim();
     if (q.length < 2) {
@@ -258,7 +208,8 @@ export function PlaceMapPicker({ visible, title, start, onClose, onPick }: {
             const list = await api.get<{ place_id: string; name: string; address: string; lat?: number | null; lng?: number | null }[]>('/places/autocomplete', {
               q,
               session: session.current,
-              ...(center ? { lat: center.lat, lng: center.lng } : {}),
+              lat: HOME_REGION.latitude,
+              lng: HOME_REGION.longitude,
             });
             if (live) {
               setResults(
@@ -300,13 +251,10 @@ export function PlaceMapPicker({ visible, title, start, onClose, onPick }: {
       live = false;
       clearTimeout(timer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
 
   const chooseResult = async (item: Suggestion) => {
     Keyboard.dismiss();
-    setResults([]);
-    setQuery(item.title);
     let lat = item.lat;
     let lng = item.lng;
     if (item.placeId) {
@@ -321,67 +269,39 @@ export function PlaceMapPicker({ visible, title, start, onClose, onPick }: {
       }
     }
     if (lat === undefined || lng === undefined) return;
-    knownName.current = item.title;
-    setName(item.title);
-    flyTo(lat, lng, 17);
+    finish({ name: item.title, lat, lng });
   };
 
-  const confirm = () => {
-    if (center && name) onPick({ name, lat: center.lat, lng: center.lng });
-  };
+  const places = POPULAR_PLACES.find((c) => c.city === city)?.places ?? [];
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        {googleReady === null ? (
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-            <ActivityIndicator color={colors.brand} size="large" />
-          </View>
-        ) : useGoogle ? (
-          <GoogleWebMap
-            ref={gmap}
-            start={start ? { lat: start.lat, lng: start.lng, zoom: 17 } : { lat: HOME_REGION.latitude, lng: HOME_REGION.longitude, zoom: 9 }}
-            onCenter={onMoved}
-            onMoving={() => Keyboard.dismiss()}
-            onFail={() => setGoogleFailed(true)}
-          />
-        ) : (
-          <MapView
-            ref={map}
-            style={{ flex: 1 }}
-            initialRegion={start ? { latitude: start.lat, longitude: start.lng, latitudeDelta: 0.005, longitudeDelta: 0.005 } : HOME_REGION}
-            showsUserLocation
-            showsMyLocationButton={false}
-            showsCompass={false}
-            onRegionChangeComplete={(r) => onMoved(r.latitude, r.longitude)}
-            onPress={(e) => {
-              Keyboard.dismiss();
-              const c = e.nativeEvent.coordinate;
-              flyTo(c.latitude, c.longitude, 16);
-            }}
-          />
-        )}
-
-        {/* The pin always stays in the middle; move the map under it. */}
-        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
-          <View style={{ marginBottom: 44, alignItems: 'center' }}>
-            <Ionicons name="location" size={48} color={colors.danger} />
-            <View style={{ width: 8, height: 4, borderRadius: 4, backgroundColor: 'rgba(0,0,0,0.35)', marginTop: -4 }} />
-          </View>
-        </View>
-
-        {/* Search bar */}
-        <View style={{ position: 'absolute', top: insets.top + 8, left: 12, right: 12 }}>
-          <View style={[s.row, { backgroundColor: '#fff', borderRadius: 28, paddingHorizontal: 14, height: 54, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 6 }]}>
-            <Pressable onPress={onClose} hitSlop={10}>
-              <Ionicons name="arrow-back" size={24} color="#333" />
+    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={mapStart ? () => setMapStart(null) : onClose}>
+      {mapStart ? (
+        <MapChooser
+          title={title}
+          start={mapStart}
+          myLocation={myLocation}
+          onBack={() => setMapStart(null)}
+          onChoose={finish}
+        />
+      ) : (
+        <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 8 }}>
+          {/* Title and search */}
+          <View style={[s.row, { paddingHorizontal: 12, marginBottom: 10 }]}>
+            <Pressable onPress={onClose} hitSlop={12} style={{ padding: 4 }}>
+              <Ionicons name="arrow-back" size={26} color={colors.text} />
             </Pressable>
+            <Text style={{ color: colors.text, fontSize: 20, fontWeight: '700', marginLeft: 10 }}>{title}</Text>
+          </View>
+          <View style={[s.row, { backgroundColor: '#fff', borderRadius: 26, marginHorizontal: 12, paddingHorizontal: 14, height: 52 }]}>
+            <Ionicons name="search" size={20} color="#555" />
             <TextInput
               value={query}
               onChangeText={setQuery}
-              placeholder={`Search ${title.toLowerCase()}`}
+              placeholder="Search a place or area"
               placeholderTextColor="#777"
               returnKeyType="search"
+              autoCorrect={false}
               style={{ flex: 1, fontSize: 17, color: '#111', marginHorizontal: 10 }}
             />
             {searching ? (
@@ -390,58 +310,244 @@ export function PlaceMapPicker({ visible, title, start, onClose, onPick }: {
               <Pressable onPress={() => setQuery('')} hitSlop={10}>
                 <Ionicons name="close" size={22} color="#555" />
               </Pressable>
-            ) : (
-              <Ionicons name="search" size={22} color="#555" />
-            )}
+            ) : null}
           </View>
 
-          {results.length > 0 ? (
-            <View style={{ backgroundColor: '#fff', borderRadius: 18, marginTop: 8, paddingVertical: 4, maxHeight: 320, overflow: 'hidden', elevation: 6 }}>
-              <ScrollView keyboardShouldPersistTaps="handled">
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} style={{ marginTop: 10 }}>
+            {query.trim().length >= 2 ? (
+              <View style={{ backgroundColor: '#fff', borderRadius: 18, marginHorizontal: 12, overflow: 'hidden' }}>
                 {results.map((r) => (
-                  <Pressable key={r.key} onPress={() => chooseResult(r)} style={({ pressed }) => [s.row, { paddingHorizontal: 14, paddingVertical: 12 }, pressed && { backgroundColor: '#f1f1f1' }]}>
-                    <Ionicons name="location-outline" size={20} color="#666" style={{ marginRight: 12 }} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ color: '#111', fontSize: 16 }} numberOfLines={1}>{r.title}</Text>
-                      {r.sub ? <Text style={{ color: '#777', fontSize: 13 }} numberOfLines={1}>{r.sub}</Text> : null}
-                    </View>
-                  </Pressable>
+                  <ListRow key={r.key} icon="location-outline" title={r.title} sub={r.sub} onPress={() => chooseResult(r)} />
                 ))}
-              </ScrollView>
-            </View>
-          ) : (
-            <Pressable onPress={() => goToMe()} style={[s.row, { alignSelf: 'flex-start', backgroundColor: '#fff', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, marginTop: 10, elevation: 4 }]}>
-              <Ionicons name="navigate" size={16} color="#1A73E8" style={{ marginRight: 6 }} />
-              <Text style={{ color: '#111', fontWeight: '600' }}>Use my current location</Text>
-            </Pressable>
-          )}
-        </View>
-
-        {/* My location button */}
-        <Pressable
-          onPress={() => goToMe()}
-          style={{ position: 'absolute', right: 16, bottom: 190 + insets.bottom, width: 54, height: 54, borderRadius: 27, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 8, elevation: 6 }}
-        >
-          {locating ? <ActivityIndicator color="#1A73E8" /> : <Ionicons name="locate" size={26} color="#1A73E8" />}
-        </Pressable>
-
-        {/* Chosen spot */}
-        <View style={{ backgroundColor: colors.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, paddingBottom: Math.max(insets.bottom, 16) }}>
-          <Text style={s.muted}>{title}</Text>
-          <View style={[s.row, { minHeight: 30, marginTop: 4, marginBottom: 8 }]}>
-            <Ionicons name="location" size={20} color={colors.brand} style={{ marginRight: 8 }} />
-            {looking || (!name && center) ? (
-              <Text style={{ color: colors.muted, fontSize: 16 }}>Finding the address…</Text>
+                {!searching && results.length === 0 && (
+                  <Text style={{ color: '#777', padding: 16 }}>No places found. Try another name, or choose on the map.</Text>
+                )}
+                <ListRow icon="map-outline" iconColor="#1A73E8" title="Choose on the map" sub="Put the pin on the exact spot" onPress={openMap} />
+              </View>
             ) : (
-              <Text style={{ color: name ? colors.text : colors.muted, fontSize: 17, fontWeight: '600', flex: 1 }} numberOfLines={2}>
-                {name ?? 'Move the map to put the pin on your spot'}
-              </Text>
+              <>
+                <View style={{ backgroundColor: '#fff', borderRadius: 18, marginHorizontal: 12, overflow: 'hidden' }}>
+                  {myLocation && (
+                    <ListRow
+                      icon="navigate"
+                      iconColor="#1A73E8"
+                      title="Use my current location"
+                      sub="Opens the map on where you are"
+                      onPress={openMapAtMe}
+                      busy={locating}
+                    />
+                  )}
+                  <ListRow icon="map-outline" iconColor="#1A73E8" title="Choose on the map" sub="Put the pin on the exact spot" onPress={openMap} />
+                </View>
+
+                <Text style={{ color: colors.muted, fontWeight: '700', marginTop: 18, marginBottom: 8, marginHorizontal: 16 }}>POPULAR PLACES</Text>
+                <View style={[s.row, { paddingHorizontal: 12, marginBottom: 8 }]}>
+                  {POPULAR_PLACES.map((c) => (
+                    <Pressable
+                      key={c.city}
+                      onPress={() => setCity(c.city)}
+                      style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, marginRight: 8, backgroundColor: city === c.city ? colors.brand : colors.card, borderWidth: 1, borderColor: city === c.city ? colors.brand : colors.border }}>
+                      <Text style={{ color: city === c.city ? '#1E1404' : colors.text, fontWeight: '700' }}>{c.city}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <View style={{ backgroundColor: '#fff', borderRadius: 18, marginHorizontal: 12, overflow: 'hidden' }}>
+                  {places.map((p) => {
+                    const taken = isSamePlace(p, other);
+                    return (
+                      <ListRow
+                        key={p.name}
+                        icon="location-outline"
+                        title={p.name}
+                        sub={taken ? `Already chosen as ${otherLabel}` : city}
+                        disabled={taken}
+                        onPress={() => finish(p)}
+                      />
+                    );
+                  })}
+                </View>
+              </>
             )}
-          </View>
-          <Button title="Choose this place" onPress={confirm} disabled={!center || !name || looking} />
-          {!useGoogle && <Text style={[s.muted, { fontSize: 11, textAlign: 'center', marginTop: 4 }]}>Search and addresses © OpenStreetMap contributors</Text>}
+          </ScrollView>
+        </View>
+      )}
+    </Modal>
+  );
+}
+
+/** The map, opened from the list: move the map so the pin sits on the exact spot. */
+function MapChooser({ title, start, myLocation, onBack, onChoose }: {
+  title: string;
+  start: MapStart;
+  myLocation: boolean;
+  onBack: () => void;
+  onChoose: (p: Place) => void;
+}) {
+  const map = useRef<MapView>(null);
+  const gmap = useRef<GoogleMapHandle>(null);
+  const googleReady = useGoogleMap();
+  const [googleFailed, setGoogleFailed] = useState(false);
+  const useGoogle = googleReady === true && !googleFailed;
+  const insets = useSafeAreaInsets();
+  const [center, setCenter] = useState({ lat: start.lat, lng: start.lng });
+  const [name, setName] = useState<string | null>(null);
+  const [looking, setLooking] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const google = useRef(true);
+  const lookupId = useRef(0);
+  const zoomedOut = start.zoom < 12; // whole country: ask to move the map first
+
+  const flyTo = (lat: number, lng: number, zoom = 15) => {
+    if (useGoogle) gmap.current?.flyTo(lat, lng, zoom);
+    else {
+      const delta = 360 / 2 ** zoom;
+      map.current?.animateToRegion({ latitude: lat, longitude: lng, latitudeDelta: delta, longitudeDelta: delta }, 600);
+    }
+  };
+
+  // Name the spot under the pin once the map stops moving.
+  const onMoved = async (lat: number, lng: number) => {
+    setCenter({ lat, lng });
+    const id = ++lookupId.current;
+    setLooking(true);
+    const found = await nameOf(lat, lng, google.current);
+    if (found.googleOff) google.current = false;
+    if (id === lookupId.current) {
+      setName(found.name);
+      setLooking(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!zoomedOut) onMoved(start.lat, start.lng);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep the blue "you are here" dot moving on the Google map.
+  useEffect(() => {
+    if (!useGoogle || !myLocation) return;
+    let sub: Location.LocationSubscription | null = null;
+    let live = true;
+    (async () => {
+      const { status } = await Location.getForegroundPermissionsAsync();
+      if (status !== 'granted' || !live) return;
+      sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 5 }, (pos) =>
+        gmap.current?.setMe(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy ?? 30),
+      );
+      if (!live) sub.remove();
+    })();
+    return () => {
+      live = false;
+      sub?.remove();
+    };
+  }, [useGoogle, myLocation]);
+
+  const goToMe = async () => {
+    setLocating(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Location is off', 'Allow location for Expo Go / RideShare in your phone Settings to use your current position.');
+        return;
+      }
+      const now = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      flyTo(now.coords.latitude, now.coords.longitude, 17);
+    } catch {
+      Alert.alert('Oops', 'Could not find your position. Try again outside or near a window.');
+    } finally {
+      setLocating(false);
+    }
+  };
+
+  const delta = 360 / 2 ** start.zoom;
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      {googleReady === null ? (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color={colors.brand} size="large" />
+        </View>
+      ) : useGoogle ? (
+        <GoogleWebMap ref={gmap} start={start} onCenter={onMoved} onFail={() => setGoogleFailed(true)} />
+      ) : (
+        <MapView
+          ref={map}
+          style={{ flex: 1 }}
+          initialRegion={{ latitude: start.lat, longitude: start.lng, latitudeDelta: delta, longitudeDelta: delta }}
+          showsUserLocation={myLocation}
+          showsMyLocationButton={false}
+          showsCompass={false}
+          onRegionChangeComplete={(r) => onMoved(r.latitude, r.longitude)}
+          onPress={(e) => {
+            const c = e.nativeEvent.coordinate;
+            flyTo(c.latitude, c.longitude, 16);
+          }}
+        />
+      )}
+
+      {/* The pin always stays in the middle; move the map under it. */}
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ marginBottom: 44, alignItems: 'center' }}>
+          <Ionicons name="location" size={48} color={colors.danger} />
+          <View style={{ width: 8, height: 4, borderRadius: 4, backgroundColor: 'rgba(0,0,0,0.35)', marginTop: -4 }} />
         </View>
       </View>
-    </Modal>
+
+      {/* Back to the list */}
+      <Pressable
+        onPress={onBack}
+        style={[s.row, { position: 'absolute', top: insets.top + 8, left: 12, backgroundColor: '#fff', borderRadius: 24, paddingHorizontal: 14, height: 48, elevation: 6, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 8 }]}>
+        <Ionicons name="arrow-back" size={22} color="#333" />
+        <Text style={{ color: '#111', fontWeight: '600', marginLeft: 8 }}>Back to the list</Text>
+      </Pressable>
+
+      {myLocation && (
+        <Pressable
+          onPress={goToMe}
+          style={{ position: 'absolute', right: 16, bottom: 190 + insets.bottom, width: 54, height: 54, borderRadius: 27, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 8, elevation: 6 }}>
+          {locating ? <ActivityIndicator color="#1A73E8" /> : <Ionicons name="locate" size={26} color="#1A73E8" />}
+        </Pressable>
+      )}
+
+      {/* Chosen spot */}
+      <View style={{ backgroundColor: colors.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, paddingBottom: Math.max(insets.bottom, 16) }}>
+        <Text style={s.muted}>{title}</Text>
+        <View style={[s.row, { minHeight: 30, marginTop: 4, marginBottom: 8 }]}>
+          <Ionicons name="location" size={20} color={colors.brand} style={{ marginRight: 8 }} />
+          {looking ? (
+            <Text style={{ color: colors.muted, fontSize: 16 }}>Finding the address…</Text>
+          ) : (
+            <Text style={{ color: name ? colors.text : colors.muted, fontSize: 17, fontWeight: '600', flex: 1 }} numberOfLines={2}>
+              {name ?? 'Move the map to put the pin on the spot'}
+            </Text>
+          )}
+        </View>
+        <Button title="Choose this place" onPress={() => name && onChoose({ name, lat: center.lat, lng: center.lng })} disabled={!name || looking} />
+        {!useGoogle && <Text style={[s.muted, { fontSize: 11, textAlign: 'center', marginTop: 4 }]}>Addresses © OpenStreetMap contributors</Text>}
+      </View>
+    </View>
+  );
+}
+
+function ListRow({ icon, iconColor = '#666', title, sub, onPress, disabled, busy }: {
+  icon: keyof typeof Ionicons.glyphMap;
+  iconColor?: string;
+  title: string;
+  sub?: string;
+  onPress: () => void;
+  disabled?: boolean;
+  busy?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled || busy}
+      style={({ pressed }) => [s.row, { paddingHorizontal: 14, paddingVertical: 12, opacity: disabled ? 0.4 : 1 }, pressed && { backgroundColor: '#f1f1f1' }]}>
+      <Ionicons name={icon} size={20} color={iconColor} style={{ marginRight: 12 }} />
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: '#111', fontSize: 16 }} numberOfLines={1}>{title}</Text>
+        {sub ? <Text style={{ color: '#777', fontSize: 13 }} numberOfLines={1}>{sub}</Text> : null}
+      </View>
+      {busy ? <ActivityIndicator color={iconColor} /> : <Ionicons name="chevron-forward" size={18} color="#bbb" />}
+    </Pressable>
   );
 }

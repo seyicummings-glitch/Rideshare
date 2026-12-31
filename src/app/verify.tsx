@@ -10,7 +10,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
 const instructions: Record<string, string> = {
-  neutral: 'Look straight at the camera',
+  neutral: 'Look at the camera',
   turn_left: 'Slowly turn your head to the LEFT',
   turn_right: 'Slowly turn your head to the RIGHT',
   smile: 'Give a big SMILE 😁',
@@ -19,7 +19,7 @@ const instructions: Record<string, string> = {
 
 // Shown while the camera waits for the move.
 const nudges: Record<string, string> = {
-  neutral: 'Face the phone, eyes open',
+  neutral: 'Look straight at the phone, eyes open',
   turn_left: 'Keep turning left…',
   turn_right: 'Keep turning right…',
   smile: 'Bigger smile!',
@@ -81,7 +81,7 @@ export default function VerifyScreen() {
     const challenge = await api.post<{ session_id: string; actions: string[] }>('/face/challenge');
     setSteps(['neutral', ...challenge.actions]);
     setDone(0);
-    setHint('Put your face inside the oval');
+    setHint('Put your face inside the oval and look at the camera');
     setChecking(false);
     setReady(false);
     setSessionId(challenge.session_id);
@@ -190,9 +190,9 @@ export default function VerifyScreen() {
             </View>
             <Text style={[s.title, { marginTop: 16 }]}>One last step</Text>
             <Text style={[s.body, { textAlign: 'center' }]}>
-              For everyone's safety, we check that each member is a real person. The camera scans your face while you
-              follow a few simple moves like "turn left" or "smile". No buttons to press.{'\n\n'}Your photo is stored
-              privately and is never shown to other members.
+              For everyone's safety, we check that each member is a real person. Just look at the camera: it scans your
+              face by itself. No buttons to press.{'\n\n'}Your photo is stored privately and is never shown to other
+              members.
             </Text>
           </View>
           {message && <Text style={{ color: colors.danger, textAlign: 'center', marginTop: 16, fontSize: 15 }}>{message}</Text>}
@@ -211,14 +211,18 @@ export default function VerifyScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#000' }}>
       <View style={{ padding: 16 }}>
-        <View style={{ height: 6, backgroundColor: '#333', borderRadius: 3 }}>
-          <View style={{ height: 6, width: `${(done / steps.length) * 100}%`, backgroundColor: colors.brand, borderRadius: 3 }} />
-        </View>
-        <Text style={{ color: '#aaa', textAlign: 'center', marginTop: 12 }}>
-          {allDone ? 'All done' : `Move ${done + 1} of ${steps.length}`}
-        </Text>
+        {steps.length > 1 && (
+          <>
+            <View style={{ height: 6, backgroundColor: '#333', borderRadius: 3 }}>
+              <View style={{ height: 6, width: `${(done / steps.length) * 100}%`, backgroundColor: colors.brand, borderRadius: 3 }} />
+            </View>
+            <Text style={{ color: '#aaa', textAlign: 'center', marginTop: 12 }}>
+              {allDone ? 'All done' : `Move ${done + 1} of ${steps.length}`}
+            </Text>
+          </>
+        )}
         <Text style={{ color: '#fff', textAlign: 'center', fontSize: 22, fontWeight: '700', marginTop: 6 }}>
-          {allDone ? 'Checking your face…' : instructions[step]}
+          {allDone ? 'Checking your face…' : steps.length > 1 ? instructions[step] : 'Scanning your face…'}
         </Text>
       </View>
       <View

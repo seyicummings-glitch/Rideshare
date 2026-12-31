@@ -9,11 +9,18 @@ import { PlaceMapPicker } from './maps';
 import { colors, s, SelectBox } from './ui';
 
 /** A field that opens a full-screen map to search or pin a place. */
-export function PlaceField({ label, value, onChange, icon = 'location' }: {
+/**
+ * A place field. `myLocation` offers "Use my current location" (for where a trip
+ * starts, not where it ends); `other` is the trip's other end, which cannot be chosen again.
+ */
+export function PlaceField({ label, value, onChange, icon = 'location', myLocation = true, other, otherLabel }: {
   label: string;
   value: Place | null;
   onChange: (p: Place) => void;
   icon?: keyof typeof Ionicons.glyphMap;
+  myLocation?: boolean;
+  other?: Place | null;
+  otherLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -23,6 +30,9 @@ export function PlaceField({ label, value, onChange, icon = 'location' }: {
         visible={open}
         title={label}
         start={value}
+        myLocation={myLocation}
+        other={other}
+        otherLabel={otherLabel}
         onClose={() => setOpen(false)}
         onPick={(p) => {
           setOpen(false);

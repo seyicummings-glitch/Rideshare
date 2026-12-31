@@ -63,11 +63,7 @@
         "asyncRoutes": {
           "web": true
         }
-      },
-      "eas": {
-        "projectId": "36a81cd0-85f2-4855-9007-ca13d619cf60"
       }
-    },
-    "owner": "ibage"
+    }
   }
 }
