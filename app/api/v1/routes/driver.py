@@ -7,7 +7,7 @@ from uuid import UUID
 
 import asyncpg
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile, status
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from app.core.config import Settings, get_settings
 from app.core.errors import AppError
@@ -20,6 +20,7 @@ from app.services.ride_rules import (
     clean_holder_name,
     ensure_adult,
     ensure_can_apply,
+    ensure_driver,
     ensure_jpeg,
     ensure_license_held,
     ensure_license_issued_ok,
@@ -251,6 +252,51 @@ async def get_application(user: User, conn: Conn) -> DriverApplicationResponse:
     if row is None:
         raise AppError(404, "NOT_FOUND", "You have not applied yet")
     return DriverApplicationResponse(**dict(row))
+
+
+class DriverStats(BaseModel):
+    rides_done: int
+    passengers: int
+    distance_km: float
+    rating_avg: float
+    rating_count: int
+    upcoming_rides: int
+    pending_requests: int
+
+
+@router.get("/stats", response_model=DriverStats)
+async def driver_stats(user: User, conn: Conn) -> DriverStats:
+    """Numbers for the driver dashboard. Distances are straight lines between start and end."""
+    ensure_driver(user.driver_status)
+    row = await conn.fetchrow(
+        """
+        with done as (
+          select r.id, st_distance(r.origin, r.destination) as metres
+            from public.rides r
+           where r.driver_id = $1
+             and (r.status = 'completed' or (r.status = 'scheduled' and r.departure_at < now()))
+        )
+        select
+          (select count(*) from done)::int as rides_done,
+          (select coalesce(sum(b.seats), 0) from public.bookings b
+            where b.ride_id in (select id from done) and b.status = 'confirmed')::int as passengers,
+          (select coalesce(sum(metres), 0) / 1000 from done)::float8 as distance_km,
+          p.rating_avg::float8 as rating_avg,
+          p.rating_count::int as rating_count,
+          (select count(*) from public.rides r
+            where r.driver_id = $1 and r.status = 'scheduled' and r.departure_at > now())::int
+            as upcoming_rides,
+          (select count(*) from public.bookings b join public.rides r on r.id = b.ride_id
+            where r.driver_id = $1 and b.status = 'pending' and r.departure_at > now())::int
+            as pending_requests
+        from public.profiles p
+        where p.id = $1
+        """,
+        user.id,
+    )
+    data = dict(row)
+    data["distance_km"] = round(data["distance_km"], 1)
+    return DriverStats(**data)
 
 
 @router.get("/vehicles", response_model=list[VehicleResponse])
