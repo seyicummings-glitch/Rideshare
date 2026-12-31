@@ -210,3 +210,14 @@ def test_licence_held_for_a_year() -> None:
     with pytest.raises(AppError) as err:
         ensure_license_held(date(2025, 12, 21), today)
     assert err.value.code == "LICENSE_TOO_NEW"
+
+
+def test_same_place_rejected() -> None:
+    with pytest.raises(AppError) as exc:
+        rules.ensure_different_places(35.3296, 33.3615, 35.3297, 33.3616)
+    assert exc.value.code == "SAME_PLACE"
+
+
+def test_different_places_allowed() -> None:
+    rules.ensure_different_places(35.24, 33.45, 35.3296, 33.3615)
+    assert round(rules.metres_between(35.24, 33.45, 35.3296, 33.3615) / 1000) == 13

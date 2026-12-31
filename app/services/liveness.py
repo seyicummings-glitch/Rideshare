@@ -1,10 +1,11 @@
 """Face liveness checks.
 
 Flow:
-1. The server issues a random challenge (3 actions in random order) that
-   expires after 3 minutes.
-2. The app captures one neutral selfie plus one photo per action with the
-   front camera only, and runs Google ML Kit on device to guide the user.
+1. The server issues a challenge that expires after 3 minutes. It holds
+   ACTIONS_PER_CHALLENGE random moves (turn left, smile, ...); with 0 the
+   check is a plain face scan: one live photo, looking at the camera.
+2. The app scans with the front camera only and keeps one photo looking
+   straight at the camera, plus one photo per move if any were asked.
 3. The server checks the photos and asks the configured provider to verify
    the poses and that every photo shows the same person.
 
@@ -39,7 +40,7 @@ ChallengeAction = Literal["turn_left", "turn_right", "smile", "look_up"]
 FrameAction = Literal["neutral", "turn_left", "turn_right", "smile", "look_up"]
 
 ALL_ACTIONS: tuple[ChallengeAction, ...] = ("turn_left", "turn_right", "smile", "look_up")
-ACTIONS_PER_CHALLENGE = 3
+ACTIONS_PER_CHALLENGE = 0  # a plain face scan, no moves to follow
 CHALLENGE_TTL_SECONDS = 180
 
 MAX_FRAME_BYTES = 5 * 1024 * 1024
@@ -83,7 +84,7 @@ class FrameMetrics(BaseModel):
 
 
 class LivenessSubmission(BaseModel):
-    frames: list[FrameMetrics] = Field(min_length=2, max_length=ACTIONS_PER_CHALLENGE + 1)
+    frames: list[FrameMetrics] = Field(min_length=1, max_length=len(ALL_ACTIONS) + 1)
 
 
 @dataclass
@@ -182,7 +183,7 @@ def check_frames_structure(
     # A smile alone hardly changes the whole picture, so only the biggest change
     # counts: a real head turn always moves it well past the limit.
     differences = [_hamming(hashes[0], h) for h in hashes[1:]]
-    if max(differences) < MIN_FRAME_DIFFERENCE:
+    if differences and max(differences) < MIN_FRAME_DIFFERENCE:
         raise LivenessError("STATIC_IMAGE")
     return {"frame_differences": differences}
 

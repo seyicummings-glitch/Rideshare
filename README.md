@@ -7,7 +7,7 @@ Built with **FastAPI** and **Supabase** (Auth, Postgres + PostGIS, Storage, pg_c
 ## Features
 
 - **Accounts**: register with email or with Google, email verification, login with lockout after repeated failures, token refresh, logout, password reset by emailed code, profile edit, account deletion.
-- **Face check**: every member completes a live selfie scan (look straight, turn left/right, smile, look up). Photos are measured on the server with MediaPipe Face Landmarker; the reference photo is kept in a private bucket.
+- **Face check**: every member completes a live selfie scan, looking at the camera. Random moves (turn left/right, smile, look up) can be switched on with `ACTIONS_PER_CHALLENGE` in `app/services/liveness.py`. Photos are measured on the server with MediaPipe Face Landmarker; the reference photo is kept in a private bucket.
 - **Drivers**: members apply with their driving licence; admins approve, reject or ask for more information. Approved drivers register up to 5 vehicles.
 - **Rides**: drivers publish rides (route, time, seats, price). Passengers browse every upcoming ride with free seats (`/rides/available`) or search a route by pickup and drop-off distance (PostGIS).
 - **Bookings**: instant or on-request booking, accept/reject by the driver, cancellations on both sides with late-cancel tracking. Pending requests expire and past rides complete automatically (pg_cron).
@@ -84,6 +84,17 @@ Set `LIVENESS_PROVIDER` in `.env`:
 | `server` | MediaPipe on this server (default, no extra cost) |
 | `rekognition` | AWS Rekognition (needs AWS keys) |
 | `basic` | development only, trusts the phone's readings |
+
+## Deploying
+
+`render.yaml` deploys the API to [Render](https://render.com) (free plan):
+
+1. On Render choose **New → Blueprint** and connect the repository branch that holds this folder.
+2. Fill in the values Render asks for: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`, `DATABASE_URL`, and `PUBLIC_API_URL` (the service's own address, e.g. `https://rideshare-api.onrender.com`). Add optional keys (`GOOGLE_MAPS_API_KEY`, `EXPO_ACCESS_TOKEN`, ...) under Environment.
+3. In Supabase, add `<PUBLIC_API_URL>/api/v1/auth/email-verified` under **Authentication → URL Configuration → Redirect URLs**.
+4. Point the app at it: set `EXPO_PUBLIC_API_URL` in the app's `.env`.
+
+Free instances sleep after 15 minutes without traffic; the first request after that takes about a minute.
 
 ## Tests
 

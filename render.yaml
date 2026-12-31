@@ -1,0 +1,38 @@
+# Render blueprint: deploys this API as a web service.
+# On render.com choose New → Blueprint, pick this repository and the branch
+# that holds this file, then fill in the values marked "sync: false" in the
+# dashboard. They are never stored in the repository.
+services:
+  - type: web
+    name: rideshare-api
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips "*"
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: ENVIRONMENT
+        value: production
+      - key: LIVENESS_PROVIDER
+        value: server
+      - key: HIBP_ENABLED
+        value: "true"
+      - key: CHECK_MX
+        value: "true"
+      - key: CRON_SECRET
+        generateValue: true
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: PUBLIC_API_URL
+        sync: false

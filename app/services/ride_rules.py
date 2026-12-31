@@ -3,6 +3,7 @@
 Pure functions with no database access, so they can be unit tested.
 """
 
+import math
 from datetime import UTC, date, datetime, timedelta
 
 from app.core.errors import AppError
@@ -96,6 +97,30 @@ def clean_holder_name(name: str) -> str:
 def ensure_jpeg(content: bytes) -> None:
     if not content.startswith(JPEG_MAGIC):
         raise AppError(422, "INVALID_PHOTO", "Photos must be JPEG images")
+
+
+# Pick-up and drop-off closer than this are the same spot: there is no trip.
+MIN_TRIP_METRES = 300
+
+
+def metres_between(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    rad = math.pi / 180
+    d_lat = (lat2 - lat1) * rad
+    d_lng = (lng2 - lng1) * rad
+    h = (
+        math.sin(d_lat / 2) ** 2
+        + math.cos(lat1 * rad) * math.cos(lat2 * rad) * math.sin(d_lng / 2) ** 2
+    )
+    return 2 * 6_371_000 * math.asin(math.sqrt(h))
+
+
+def ensure_different_places(
+    from_lat: float, from_lng: float, to_lat: float, to_lng: float
+) -> None:
+    if metres_between(from_lat, from_lng, to_lat, to_lng) < MIN_TRIP_METRES:
+        raise AppError(
+            422, "SAME_PLACE", "Where you leave from and where you go must be different places"
+        )
 
 
 def ensure_driver(driver_status: str) -> None:

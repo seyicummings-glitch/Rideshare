@@ -258,6 +258,9 @@ async def post_request(
     request: Request, body: RequestCreate, user: User, conn: Conn
 ) -> RideRequestResponse:
     """Ask for a ride now. Drivers nearby answer with their price."""
+    rules.ensure_different_places(
+        body.origin.lat, body.origin.lng, body.destination.lat, body.destination.lng
+    )
     has_open = await conn.fetchval(
         f"select exists (select 1 from public.ride_requests q "  # noqa: S608
         f"where q.passenger_id = $1 and {STILL_OPEN})",

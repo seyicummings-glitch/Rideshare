@@ -58,6 +58,18 @@ def test_challenge_is_random_and_unique() -> None:
     assert set(challenge) <= set(ALL_ACTIONS)
 
 
+async def test_plain_face_scan_passes_with_one_photo() -> None:
+    result = await run_liveness(_good_frames()[:1], [], BasicProvider())
+    assert result.passed, result.reason
+
+
+async def test_plain_face_scan_needs_a_straight_look() -> None:
+    frames = _good_frames()[:1]
+    frames[0].metrics = frames[0].metrics.model_copy(update={"yaw": 30.0})
+    result = await run_liveness(frames, [], BasicProvider())
+    assert result.reason == "NEUTRAL_POSE"
+
+
 async def test_passes_with_valid_frames() -> None:
     result = await run_liveness(_good_frames(), ACTIONS, BasicProvider())
     assert result.passed, result.reason

@@ -59,6 +59,9 @@ async def create_ride(
     """Offer a ride. Only approved drivers, with one of their own vehicles."""
     rules.ensure_driver(user.driver_status)
     rules.ensure_departure_ok(body.departure_at)
+    rules.ensure_different_places(
+        body.origin.lat, body.origin.lng, body.destination.lat, body.destination.lng
+    )
 
     async with conn.transaction():
         vehicle_seats = await conn.fetchval(
