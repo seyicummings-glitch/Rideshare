@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 
@@ -6,6 +6,7 @@ import { RideCard } from '@/components/RideCard';
 import { Button, Card, Chip, colors, Empty, ErrorView, Loading, s, useLoad } from '@/components/ui';
 import { Segments } from '@/components/Segments';
 import { api } from '@/lib/api';
+import { useMode } from '@/lib/mode';
 import { agoText, bookingStatusText, moneyText, requestStatusText, type Booking, type RideRequest } from '@/lib/models';
 
 /** Rides I booked as a passenger. */
@@ -13,6 +14,8 @@ export default function TripsScreen() {
   const [tab, setTab] = useState(0);
   const upcoming = tab === 0;
   const { data, error, loading, reload } = useLoad(() => api.get<Booking[]>('/bookings/mine', { upcoming }), [upcoming]);
+  const { mode } = useMode();
+  if (mode === 'driver') return <Redirect href="/dashboard" />;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>

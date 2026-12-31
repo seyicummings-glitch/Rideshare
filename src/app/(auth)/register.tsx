@@ -69,7 +69,7 @@ export default function RegisterScreen() {
           keyboardType="email-address"
           textContentType="emailAddress"
         />
-        <NightField icon="lock-closed-outline" placeholder="Password" secret value={password} onChangeText={setPassword} textContentType="newPassword" style={{ marginBottom: 6 }} />
+        <NightField icon="lock-closed-outline" placeholder="Password" secret value={password} onChangeText={setPassword} textContentType="oneTimeCode" autoComplete="off" style={{ marginBottom: 6 }} />
         <Text style={{ color: night.muted, fontSize: 13, marginBottom: 18, marginLeft: 4 }}>
           8+ characters with upper and lower case letters, a number and a symbol
         </Text>

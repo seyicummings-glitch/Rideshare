@@ -7,11 +7,13 @@ import { Avatar, useCounts } from '@/components/social';
 import { Button, Card, Chip, colors, confirm, s, Screen } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useMode } from '@/lib/mode';
 import { driverStatusText, type PendingRating } from '@/lib/models';
 
 export default function ProfileScreen() {
   const { profile, logout, deleteAccount } = useAuth();
   const { messages, notifications } = useCounts();
+  const { mode, canDrive, switchTo } = useMode();
   const [toRate, setToRate] = useState(0);
 
   useFocusEffect(
@@ -48,6 +50,29 @@ export default function ProfileScreen() {
           />
         </View>
       </View>
+
+      {canDrive ? (
+        <Card style={{ borderColor: colors.brand }}>
+          <Text style={s.muted}>You are using RideShare as a {mode === 'driver' ? 'driver' : 'passenger'}</Text>
+          <Button
+            title={mode === 'driver' ? 'Switch to passenger mode' : 'Switch to driver mode'}
+            icon="swap-horizontal"
+            onPress={() => switchTo(mode === 'driver' ? 'passenger' : 'driver')}
+          />
+          <Text style={[s.muted, { fontSize: 13 }]}>
+            {mode === 'driver' ? 'Need a ride yourself? Passenger mode lets you find and book rides.' : 'Driver mode shows your dashboard, rides and passenger requests.'}
+          </Text>
+        </Card>
+      ) : (
+        <Card onPress={() => router.push('/drive')} style={{ borderColor: colors.brand }}>
+          <Row
+            icon="car-sport-outline"
+            title={profile.driver_status === 'none' ? 'Become a driver' : 'My driver application'}
+            sub={profile.driver_status === 'none' ? 'Have a car? Offer seats and share the cost of your trips' : driverStatusText[profile.driver_status] ?? profile.driver_status}
+            onPress={() => router.push('/drive')}
+          />
+        </Card>
+      )}
 
       <Card>
         <Row icon="create-outline" title="Edit profile" sub="Photo, name, phone and about me" onPress={() => router.push('/edit-profile')} />

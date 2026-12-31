@@ -3,16 +3,19 @@ import { useEffect } from 'react';
 
 import { CountsProvider, useCounts } from '@/components/social';
 import { colors } from '@/components/ui';
+import { ModeProvider } from '@/lib/mode';
 import { listenForTaps, registerForPush, setAppBadge } from '@/lib/push';
 
 export const unstable_settings = { anchor: '(tabs)' };
 
 export default function AppLayout() {
   return (
-    <CountsProvider>
-      <PushSetup />
-      <AppStack />
-    </CountsProvider>
+    <ModeProvider>
+      <CountsProvider>
+        <PushSetup />
+        <AppStack />
+      </CountsProvider>
+    </ModeProvider>
   );
 }
 

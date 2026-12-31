@@ -8,7 +8,8 @@ import { Segments } from '@/components/Segments';
 import { Button, Card, Chip, colors, Empty, ErrorView, Loading, s, Screen, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { driverStatusText, rideStatusText, type Ride, type Vehicle } from '@/lib/models';
+import { offerRide } from '@/lib/driver';
+import { driverStatusText, rideStatusText, type Ride } from '@/lib/models';
 
 /** The driver's side: application status, vehicles, and rides I offer. */
 export default function DriveScreen() {
@@ -80,19 +81,10 @@ function ApprovedDriver() {
   const [upcoming, setUpcoming] = useState(true);
   const { data, error, loading, reload } = useLoad(() => api.get<Ride[]>('/rides/mine', { upcoming }), [upcoming]);
 
-  const offer = async () => {
-    const vehicles = await api.get<Vehicle[]>('/driver/vehicles');
-    if (vehicles.length === 0) {
-      router.push('/add-vehicle');
-      return;
-    }
-    router.push('/offer');
-  };
-
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
-        <Button title="Offer a ride" icon="add-circle-outline" onPress={offer} />
+        <Button title="Offer a ride" icon="add-circle-outline" onPress={offerRide} />
         <Button title="Ride requests near you" variant="outline" icon="hand-left-outline" onPress={() => router.push('/requests')} />
       </View>
       <Segments options={['Upcoming', 'History']} selected={upcoming ? 0 : 1} onSelect={(i) => setUpcoming(i === 0)} />

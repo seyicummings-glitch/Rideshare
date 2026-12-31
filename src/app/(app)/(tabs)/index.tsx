@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
 
@@ -8,8 +8,9 @@ import { PlaceField } from '@/components/pickers';
 import { RideCard } from '@/components/RideCard';
 import { Button, Card, colors, s, Screen, Stepper, useLoad } from '@/components/ui';
 import { api } from '@/lib/api';
+import { useMode } from '@/lib/mode';
 import { useAuth } from '@/lib/auth';
-import type { Place, Ride } from '@/lib/models';
+import { driverStatusText, type Place, type Ride } from '@/lib/models';
 
 export default function SearchScreen() {
   const { profile } = useAuth();
@@ -17,6 +18,7 @@ export default function SearchScreen() {
   const [to, setTo] = useState<Place | null>(null);
   const [seats, setSeats] = useState(1);
   const available = useLoad(() => api.get<Ride[]>('/rides/available', { seats }), [seats]);
+  const { mode, canDrive, switchTo } = useMode();
 
   const search = () => {
     if (!from || !to) {
@@ -32,6 +34,9 @@ export default function SearchScreen() {
       },
     });
   };
+
+  if (mode === 'driver') return <Redirect href="/dashboard" />;
+  const driverStatus = profile?.driver_status ?? 'none';
 
   return (
     <Screen>
@@ -63,6 +68,24 @@ export default function SearchScreen() {
         </Text>
       </Card>
 
+      {canDrive ? (
+        <DriveCard
+          icon="swap-horizontal"
+          title="Switch to driver mode"
+          sub="Go back to your dashboard and rides"
+          onPress={() => switchTo('driver')}
+        />
+      ) : ['none', 'rejected', 'needs_info'].includes(driverStatus) ? (
+        <DriveCard
+          icon="car-sport-outline"
+          title={driverStatus === 'none' ? 'Have a car? Become a driver' : 'Become a driver'}
+          sub={driverStatus === 'none' ? 'Offer seats on your trips and share the cost' : driverStatusText[driverStatus] ?? 'Send a new application'}
+          onPress={() => router.push('/drive')}
+        />
+      ) : (
+        <DriveCard icon="hourglass-outline" title="Driver application" sub={driverStatusText[driverStatus] ?? driverStatus} onPress={() => router.push('/drive')} />
+      )}
+
       <View style={[s.row, { justifyContent: 'space-between', marginTop: 22, marginBottom: 8 }]}>
         <Text style={[s.h2, { marginTop: 0, marginBottom: 0 }]}>Available rides</Text>
         {available.loading ? (
@@ -83,5 +106,22 @@ export default function SearchScreen() {
         ))
       )}
     </Screen>
+  );
+}
+
+function DriveCard({ icon, title, sub, onPress }: { icon: keyof typeof Ionicons.glyphMap; title: string; sub: string; onPress: () => void }) {
+  return (
+    <Card onPress={onPress} style={{ marginTop: 16, borderColor: colors.brand }}>
+      <View style={s.row}>
+        <View style={{ backgroundColor: colors.brandLight, borderRadius: 22, padding: 10, marginRight: 12 }}>
+          <Ionicons name={icon} size={22} color={colors.brand} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700' }}>{title}</Text>
+          <Text style={s.muted}>{sub}</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+      </View>
+    </Card>
   );
 }

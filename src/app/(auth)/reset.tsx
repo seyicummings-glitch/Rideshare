@@ -76,8 +76,8 @@ export default function ResetScreen() {
               autoComplete="one-time-code"
               maxLength={10}
             />
-            <NightField icon="lock-closed-outline" placeholder="New password" secret value={password} onChangeText={setPassword} textContentType="newPassword" />
-            <NightField icon="lock-closed-outline" placeholder="Confirm new password" secret value={confirm} onChangeText={setConfirm} textContentType="newPassword" />
+            <NightField icon="lock-closed-outline" placeholder="New password" secret value={password} onChangeText={setPassword} textContentType="oneTimeCode" autoComplete="off" />
+            <NightField icon="lock-closed-outline" placeholder="Confirm new password" secret value={confirm} onChangeText={setConfirm} textContentType="oneTimeCode" autoComplete="off" />
             <GoldButton title="Change Password" onPress={reset} style={{ marginTop: 6 }} />
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 18 }}>
               <LinkText onPress={() => resend().catch(showError)}>Send the code again</LinkText>

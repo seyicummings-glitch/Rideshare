@@ -8,6 +8,7 @@ The RideShare phone app for iOS and Android, built with **Expo** (React Native, 
 - **Create account**: with email and password, or one tap with **Sign up with Google**.
 - **Log in / Reset password**, with "Remember me".
 - **Face check**: the member looks at the camera and it scans their face automatically. No moves to follow, no buttons to press.
+- **Passenger and driver modes**: everyone starts as a passenger (Find a ride, My trips, Profile) and sees how to become a driver. Approved drivers get a driver layout (Dashboard with their numbers and next ride, My rides, Messages, Profile) and can switch to passenger mode from Profile to book rides themselves.
 - **Find a ride**: browse every available ride, or pick where from and where to and search that route, then book a seat or ask all nearby drivers for a ride now.
 - **Place search**: search any address, tap a popular place in Lefkoşa, Girne or Mağusa, use your current location (for where you leave from), or drop a pin on the map. The same spot cannot be both start and destination.
 - **Request a ride now**: choose where from, where to and the seats. Drivers nearby send their price and you choose one.
